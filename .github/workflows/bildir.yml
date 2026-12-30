@@ -1,0 +1,33 @@
+# Yalnızca main dalındaki değişiklikte çalışır. Başkalarının gönderdiği öneriler (pull request) gizli anahtara ulaşamaz.
+name: Yeni ilan bildirimi
+on:
+  push:
+    branches: [main]
+    paths: [ilanlar.json]
+  workflow_dispatch:
+    inputs:
+      konu:
+        description: Deneme bildirimi kime gitsin (gerçek kullanıcılara gider)
+        type: choice
+        options: [ilan-hepsi, ilan-lise, ilan-onlisans, ilan-lisans]
+permissions:
+  contents: read
+concurrency: { group: bildir }
+jobs:
+  bildir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: python3 kontrol.py && node --test bildir.test.mjs
+      - name: Gönder
+        env:
+          FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
+          ONCEKI: ${{ github.event.before }}
+          KONU: ${{ inputs.konu }}
+        run: |
+          if [ -n "$KONU" ]; then node bildir.mjs --deneme "$KONU"; exit; fi
+          if ! git show "$ONCEKI:ilanlar.json" > /tmp/eski.json 2>/dev/null; then echo "Önceki liste yok, bildirim gönderilmedi"; exit 0; fi
+          node bildir.mjs /tmp/eski.json ilanlar.json
