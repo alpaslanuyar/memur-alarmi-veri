@@ -34,9 +34,10 @@ for i in v["ilanlar"]:
     if "grup" in i:
         assert {g["seviye"] for g in i["grup"]} == set(i["seviye"]), f"{ad}: grup öğrenim düzeyleri seviye alanıyla aynı değil"
     for g in i.get("grup", []):
-        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "guvenlik", "ek"}, f"{ad}: grupta bilinmeyen alan"
+        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "guvenlik", "sertifika", "ek"}, f"{ad}: grupta bilinmeyen alan"
         assert g["min"] >= 0 and g.get("bolum", ["*"]) and g.get("cinsiyet", "Erkek") in ("Erkek", "Kadın"), f"{ad}: grup hatalı"
-        assert set(g.get("ehliyet", [])) <= {"A2", "B", "C", "CE", "D"}, f"{ad}: ehliyet hatalı"
+        assert set(g.get("ehliyet", [])) <= {"A1", "A2", "A", "B", "BE", "C1", "C", "CE", "D1", "D", "DE", "G"}, f"{ad}: ehliyet hatalı"
+        assert "sertifika" not in g or (g["sertifika"] and all(isinstance(x, str) and 3 <= len(x) <= 60 for x in g["sertifika"])), f"{ad}: sertifika hatalı"
         assert "guvenlik" not in g or (g["guvenlik"] and set(g["guvenlik"]) <= {"Silahlı", "Silahsız"}), f"{ad}: güvenlik kartı hatalı"
         d = g.get("dogum", [None, None])
         assert len(d) == 2 and [date.fromisoformat(x) for x in d if x] is not None, f"{ad}: doğum tarihi hatalı"
