@@ -1,6 +1,7 @@
 """ilanlar.json dosyasını yayından önce denetler: python3 kontrol.py"""
 import json
 from datetime import date, datetime
+from pathlib import Path
 from urllib.parse import urlsplit
 
 # Uygulama da aynı kuralı uygular (memur-alarmi/src/kural.js). Başka bir siteye giden link yayına çıkmaz.
@@ -38,6 +39,27 @@ for i in v["ilanlar"]:
         assert set(g.get("ehliyet", [])) <= {"A2", "B", "C", "CE", "D"}, f"{ad}: ehliyet hatalı"
         d = g.get("dogum", [None, None])
         assert len(d) == 2 and [date.fromisoformat(x) for x in d if x] is not None, f"{ad}: doğum tarihi hatalı"
+# Listeden kalkan ilanlar silinmez, arsiv.json içinde durur. Uygulama bu dosyayı okumaz.
+arsiv = [i["id"] for i in json.load(open("arsiv.json", encoding="utf-8"))["ilanlar"]]
+assert len(arsiv) == len(set(arsiv)) and not idler & set(arsiv), "bir ilan arşivde iki kez ya da hem listede hem arşivde"
+# Tercih rehberi: rehber/<ilan id>.json. Ünvan toplamları tutmuyorsa yayına çıkmaz.
+for i in v["ilanlar"]:
+    if "rehber" not in i:
+        continue
+    assert i["rehber"] is True and Path(f'rehber/{i["id"]}.json').exists(), f'{i["id"]}: rehber dosyası yok'
+for yol in sorted(Path("rehber").glob("*.json")):
+    r = json.loads(yol.read_text(encoding="utf-8"))
+    assert r["ilan"] == yol.stem and resmi(r["kaynak"]) and resmi(r["site"]) and datetime.fromisoformat(r["guncelleme"]), f"{yol}: üst alanlar hatalı"
+    ilan = next((i for i in v["ilanlar"] if i["id"] == yol.stem), None)
+    if ilan:
+        assert sum(u["kadro"] for u in r["unvanlar"]) == ilan["kadro"], f"{yol}: kadro toplamı ilanla aynı değil"
+    kodlar = [y[0] for u in r["unvanlar"] for y in u.get("yer", [])]
+    assert len(kodlar) == len(set(kodlar)), f"{yol}: aynı ÖSYM kodu iki kez var"
+    assert len({(u["duzey"], u["tam"]) for u in r["unvanlar"]}) == len(r["unvanlar"]), f"{yol}: ünvan iki kez var"
+    for u in r["unvanlar"]:
+        if "yer" in u:
+            assert sum(y[4] for y in u["yer"]) == u["kadro"], f'{yol}: {u["tam"]} toplamı tutmuyor'
+            assert {y[3] for y in u["yer"]} <= ILLER, f'{yol}: {u["tam"]} il adı hatalı'
 t = json.load(open("takvim.json", encoding="utf-8"))
 assert t["kaynak"].startswith("https://www.osym.gov.tr/")
 for s in t["sinavlar"]:
