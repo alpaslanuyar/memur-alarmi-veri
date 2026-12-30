@@ -1,5 +1,6 @@
 // Listeye yeni eklenen ilanlar için telefonlara bildirim gönderir. .github/workflows/bildir.yml çalıştırır.
-// Kullanım: node bildir.mjs eski.json yeni.json   |   node bildir.mjs --deneme ilan-hepsi   |   node bildir.mjs --songun ilanlar.json
+// Kullanım: node bildir.mjs eski.json yeni.json
+//   node bildir.mjs --songun ilanlar.json   |   node bildir.mjs --deneme herkes   |   BASLIK=.. METIN=.. node bildir.mjs --kendi lise
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -37,6 +38,17 @@ export function sonGun(liste, simdi = Date.now()) {
     const ad = l.slice(0, 3).map((i) => `${i.kurum} (${sayi(i.kadro)})`).join(', ');
     return [{ konu, baslik: `Yarın son gün: ${l.length} ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
   });
+}
+// Elle yazılan bildirim. Her telefon tek konuya abone olduğu için "herkes" bütün konulara birer kez gönderir.
+export function kendi(kime, baslik, metin) {
+  const temiz = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
+  const [b, g] = [temiz(baslik), temiz(metin)];
+  if (!b || !g) throw new Error('Başlık ve mesaj boş olamaz. Bildirim gönderilmedi.');
+  if (b.length > 60) throw new Error(`Başlık ${b.length} harf, en fazla 60 olabilir. Bildirim gönderilmedi.`);
+  if (g.length > 240) throw new Error(`Mesaj ${g.length} harf, en fazla 240 olabilir. Bildirim gönderilmedi.`);
+  const l = kime === 'herkes' ? Object.keys(KONU) : [`ilan-${kime}`];
+  if (!l.every((k) => k in KONU)) throw new Error('Bilinmeyen kişi grubu. Bildirim gönderilmedi.');
+  return l.map((konu) => ({ konu, baslik: b, govde: g }));
 }
 // Yalnızca "data" gönderilir: bildirimi uygulama gösterir, dokununca doğru ilan açılır.
 export const govdeYap = (m) => ({
@@ -79,9 +91,8 @@ async function yayinBekle(guncelleme) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [x, y] = process.argv.slice(2);
   const oku = (f) => JSON.parse(readFileSync(f, 'utf8'));
-  if (x === '--deneme' && !(y in KONU)) throw new Error('Bilinmeyen konu');
   const yeni = x.startsWith('--') ? null : oku(y);
-  const liste = yeni ? mesajlar(oku(x), yeni) : x === '--songun' ? sonGun(oku(y)) : [{ konu: y, baslik: 'Deneme bildirimi', govde: 'Memur Alarmı bildirimleri çalışıyor.' }];
+  const liste = yeni ? mesajlar(oku(x), yeni) : x === '--songun' ? sonGun(oku(y)) : x === '--kendi' ? kendi(y, process.env.BASLIK, process.env.METIN) : kendi(y, 'Deneme bildirimi', 'Memur Alarmı bildirimleri çalışıyor.');
   if (!liste.length) console.log('Bildirilecek ilan yok');
   else if (!process.env.FIREBASE_ANAHTAR) console.log('::warning::FIREBASE_ANAHTAR tanımlı değil, bildirim gönderilmedi');
   else { if (yeni) await yayinBekle(yeni.guncelleme); await gonder(liste); }
