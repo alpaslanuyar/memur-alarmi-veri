@@ -1,5 +1,5 @@
 // Listeye yeni eklenen ilanlar için telefonlara bildirim gönderir. .github/workflows/bildir.yml çalıştırır.
-// Kullanım: node bildir.mjs eski.json yeni.json   |   node bildir.mjs --deneme ilan-hepsi
+// Kullanım: node bildir.mjs eski.json yeni.json   |   node bildir.mjs --deneme ilan-hepsi   |   node bildir.mjs --songun ilanlar.json
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -23,6 +23,19 @@ export function mesajlar(eski, yeni, simdi = Date.now()) {
     }
     const ad = l.slice(0, 3).map((i) => `${i.kurum} (${sayi(i.kadro)})`).join(', ');
     return [{ konu, baslik: `${l.length} yeni ilan var`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
+  });
+}
+// Yarın başvurusu biten ilanlar. Herkes kendi öğrenim konusundan, tek bildirim alır.
+const gunNo = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+export function sonGun(liste, simdi = Date.now()) {
+  const yarin = gunNo(simdi + 86400000);
+  const biten = liste.ilanlar.filter((i) => gunNo(i.son) === yarin && new Date(i.bas).getTime() <= simdi).sort((a, b) => b.kadro - a.kadro);
+  return Object.entries(KONU).flatMap(([konu, seviye]) => {
+    const l = biten.filter((i) => !seviye || i.seviye.includes(seviye));
+    if (!l.length) return [];
+    if (l.length === 1) return [{ konu, baslik: `Yarın son gün: ${l[0].kurum}`, govde: `${sayi(l[0].kadro)} kadro, ${l[0].unvan}. Başvurmadıysan geç kalma.`, id: l[0].id }];
+    const ad = l.slice(0, 3).map((i) => `${i.kurum} (${sayi(i.kadro)})`).join(', ');
+    return [{ konu, baslik: `Yarın son gün: ${l.length} ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
   });
 }
 // Yalnızca "data" gönderilir: bildirimi uygulama gösterir, dokununca doğru ilan açılır.
@@ -67,9 +80,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [x, y] = process.argv.slice(2);
   const oku = (f) => JSON.parse(readFileSync(f, 'utf8'));
   if (x === '--deneme' && !(y in KONU)) throw new Error('Bilinmeyen konu');
-  const yeni = x === '--deneme' ? null : oku(y);
-  const liste = yeni ? mesajlar(oku(x), yeni) : [{ konu: y, baslik: 'Deneme bildirimi', govde: 'Memur Alarmı bildirimleri çalışıyor.' }];
-  if (!liste.length) console.log('Yeni ilan yok, bildirim gerekmiyor');
+  const yeni = x.startsWith('--') ? null : oku(y);
+  const liste = yeni ? mesajlar(oku(x), yeni) : x === '--songun' ? sonGun(oku(y)) : [{ konu: y, baslik: 'Deneme bildirimi', govde: 'Memur Alarmı bildirimleri çalışıyor.' }];
+  if (!liste.length) console.log('Bildirilecek ilan yok');
   else if (!process.env.FIREBASE_ANAHTAR) console.log('::warning::FIREBASE_ANAHTAR tanımlı değil, bildirim gönderilmedi');
   else { if (yeni) await yayinBekle(yeni.guncelleme); await gonder(liste); }
 }

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       konu:
-        description: Deneme bildirimi kime gitsin (gerçek kullanıcılara gider)
+        description: yarin-son-gun yarın bitenleri bildirir, diğerleri deneme bildirimi yollar (gerçek kullanıcılara gider)
         type: choice
-        options: [ilan-hepsi, ilan-ilkogretim, ilan-lise, ilan-onlisans, ilan-lisans]
+        options: [yarin-son-gun, ilan-hepsi, ilan-ilkogretim, ilan-lise, ilan-onlisans, ilan-lisans]
 permissions:
   contents: read
 concurrency: { group: bildir }
@@ -28,6 +28,7 @@ jobs:
           ONCEKI: ${{ github.event.before }}
           KONU: ${{ inputs.konu }}
         run: |
+          if [ "$KONU" = yarin-son-gun ]; then node bildir.mjs --songun ilanlar.json; exit; fi
           if [ -n "$KONU" ]; then node bildir.mjs --deneme "$KONU"; exit; fi
           if ! git show "$ONCEKI:ilanlar.json" > /tmp/eski.json 2>/dev/null; then echo "Önceki liste yok, bildirim gönderilmedi"; exit 0; fi
           node bildir.mjs /tmp/eski.json ilanlar.json

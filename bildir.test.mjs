@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { govdeYap, jwt, mesajlar } from './bildir.mjs';
+import { govdeYap, jwt, mesajlar, sonGun } from './bildir.mjs';
 const T = new Date('2026-12-31T09:00:00+03:00').getTime();
 const ilan = (id, o = {}) => ({ id, kurum: 'Kurum ' + id, unvan: 'Memur', kadro: 1200, seviye: ['Lisans'], bas: '2027-01-04T08:00:00+03:00', son: '2027-01-08T17:00:00+03:00', ...o });
 const L = (...ilanlar) => ({ ilanlar });
@@ -19,6 +19,13 @@ test('çok ilan tek bildirimde', () => {
   assert.equal(m.find((x) => x.konu === 'ilan-lise').id, 'd');
 });
 test('olağan dışı sayı durdurulur', () => assert.throws(() => mesajlar(L(), L(...Array.from({ length: 21 }, (_, k) => ilan('x' + k))), T)));
+test('yarın son gün', () => {
+  const y = { bas: '2026-12-20T08:00:00+03:00', son: '2027-01-01T23:59:00+03:00' };
+  assert.deepEqual(sonGun(L(ilan('a')), T), []);
+  const m = sonGun(L(ilan('a', y), ilan('b', { ...y, seviye: ['Lise'] }), ilan('c', { son: '2026-12-31T23:59:00+03:00' })), T);
+  assert.equal(m[0].baslik, 'Yarın son gün: 2 ilan, 2.400 kadro');
+  assert.equal(m.find((x) => x.konu === 'ilan-lise').id, 'b');
+});
 test('tüm veri alanları metin', () => { for (const v of Object.values(govdeYap({ konu: 'k', baslik: 'b', govde: 'g' }).message.data)) assert.equal(typeof v, 'string'); });
 test('imza', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
