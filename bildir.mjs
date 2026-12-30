@@ -56,7 +56,7 @@ async function gonder(liste) {
 // Telefonların okuduğu adres güncellenmeden bildirim gitmesin, yoksa dokunan kişi ilanı bulamaz.
 async function yayinBekle(guncelleme) {
   for (let k = 0; k < 24; k++) {
-    const v = await fetch(`https://raw.githubusercontent.com/alpaslanuyar/memur-alarmi-veri/main/ilanlar.json?t=${Date.now()}`).then((r) => r.json()).catch(() => null);
+    const v = await fetch(`https://memur-alarmi-veri.alpaslanuyar.workers.dev/ilanlar.json?t=${Date.now()}`).then((r) => r.json()).catch(() => null);
     if (v && new Date(v.guncelleme) >= new Date(guncelleme)) return;
     await new Promise((r) => setTimeout(r, 20000));
   }
