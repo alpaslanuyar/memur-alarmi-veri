@@ -1,8 +1,10 @@
 """ilanlar.json dosyasını yayından önce denetler: python3 kontrol.py"""
 import json
+import re
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 # Uygulama da aynı kuralı uygular (memur-alarmi/src/kural.js). Başka bir siteye giden link yayına çıkmaz.
 RESMI = (".gov.tr", ".bel.tr", ".edu.tr", ".pol.tr")
@@ -21,6 +23,7 @@ for i in v["ilanlar"]:
     assert ad not in idler, f"{ad}: aynı id iki kez var"
     idler.add(ad)
     datetime.strptime(i.get("eklenme", ""), "%Y-%m-%d")  # listeye ilk eklendiği gün, YYYY-AA-GG; sonradan değişmez
+    assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", i.get("eklenmeSaat", "")), f"{ad}: eklenmeSaat eksik. İlanın listeye girdiği İstanbul saatini SS:DD yaz, şu an {datetime.now(ZoneInfo('Europe/Istanbul')):%H:%M}"
     assert i["kadro"] > 0 and sum(d[1] for d in i["dagilim"]) == i["kadro"], f"{ad}: dağılım toplamı kadroya eşit değil"
     assert datetime.fromisoformat(i["bas"]) < datetime.fromisoformat(i["son"]), f"{ad}: tarihler hatalı"
     assert i["seviye"] and set(i["seviye"]) <= {"Lise", "Önlisans", "Lisans"}, f"{ad}: öğrenim düzeyi hatalı"
