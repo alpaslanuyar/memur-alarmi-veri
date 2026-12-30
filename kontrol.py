@@ -18,6 +18,7 @@ for i in v["ilanlar"]:
     ad = i["id"]
     assert ad not in idler, f"{ad}: aynı id iki kez var"
     idler.add(ad)
+    datetime.strptime(i.get("eklenme", ""), "%Y-%m-%d")  # listeye ilk eklendiği gün, YYYY-AA-GG; sonradan değişmez
     assert i["kadro"] > 0 and sum(d[1] for d in i["dagilim"]) == i["kadro"], f"{ad}: dağılım toplamı kadroya eşit değil"
     assert datetime.fromisoformat(i["bas"]) < datetime.fromisoformat(i["son"]), f"{ad}: tarihler hatalı"
     assert i["seviye"] and set(i["seviye"]) <= {"Lise", "Önlisans", "Lisans"}, f"{ad}: öğrenim düzeyi hatalı"
