@@ -1,0 +1,145 @@
+{
+ "guncelleme": "2026-12-30T14:00:00+03:00",
+ "kaynak": "https://www.osym.gov.tr/Sayfa/SinavTakvimi",
+ "sinavlar": [
+  {
+   "id": "kpss-a-2027",
+   "ad": "KPSS A Grubu",
+   "seviye": [
+    "Lisans"
+   ],
+   "ana": true,
+   "asama": [
+    [
+     "Başvuru",
+     "2027-07-08",
+     "2027-07-19"
+    ],
+    [
+     "Geç başvuru",
+     "2027-07-28",
+     "2027-07-29"
+    ],
+    [
+     "Genel Yetenek, Genel Kültür",
+     "2027-09-12",
+     "2027-09-12"
+    ],
+    [
+     "Alan Bilgisi",
+     "2027-09-18",
+     "2027-09-19"
+    ],
+    [
+     "Sonuç",
+     "2027-10-13",
+     "2027-10-13"
+    ]
+   ]
+  },
+  {
+   "id": "dguy-2027",
+   "ad": "Devlet Gelir Uzman Yardımcılığı",
+   "seviye": [
+    "Lisans"
+   ],
+   "asama": [
+    [
+     "Ön başvuru",
+     "2027-01-13",
+     "2027-01-20"
+    ],
+    [
+     "Başvuru",
+     "2027-01-29",
+     "2027-02-03"
+    ],
+    [
+     "Geç başvuru",
+     "2027-02-08",
+     "2027-02-08"
+    ],
+    [
+     "Sınav",
+     "2027-02-27",
+     "2027-02-27"
+    ],
+    [
+     "Sonuç",
+     "2027-03-23",
+     "2027-03-23"
+    ]
+   ]
+  },
+  {
+   "id": "yds-2027-1",
+   "ad": "YDS 1. dönem",
+   "seviye": [
+    "Lisans",
+    "Önlisans"
+   ],
+   "asama": [
+    [
+     "Başvuru",
+     "2027-02-03",
+     "2027-02-11"
+    ],
+    [
+     "Geç başvuru",
+     "2027-02-18",
+     "2027-02-18"
+    ],
+    [
+     "Sınav",
+     "2027-03-28",
+     "2027-03-28"
+    ],
+    [
+     "Sonuç",
+     "2027-04-21",
+     "2027-04-21"
+    ]
+   ]
+  },
+  {
+   "id": "yds-2027-2",
+   "ad": "YDS 2. dönem",
+   "seviye": [
+    "Lisans",
+    "Önlisans"
+   ],
+   "asama": [
+    [
+     "Başvuru",
+     "2027-10-05",
+     "2027-10-13"
+    ],
+    [
+     "Geç başvuru",
+     "2027-10-20",
+     "2027-10-20"
+    ],
+    [
+     "Sınav",
+     "2027-11-21",
+     "2027-11-21"
+    ]
+   ]
+  }
+ ],
+ "bekleyen": {
+  "ad": "Önlisans ve lise KPSS",
+  "yil": 2028,
+  "not": "İki yılda bir yapılır. Kesin tarihi ÖSYM açıklayınca burada görünür.",
+  "son": [
+   [
+    "Önlisans",
+    "2026-10-04"
+   ],
+   [
+    "Lise",
+    "2026-10-25"
+   ]
+  ]
+ }
+}

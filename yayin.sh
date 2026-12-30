@@ -3,4 +3,4 @@
 set -e
 python3 kontrol.py
 mkdir -p yayin
-cp ilanlar.json _headers yayin/
+cp ilanlar.json takvim.json _headers yayin/
