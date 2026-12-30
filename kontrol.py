@@ -34,9 +34,10 @@ for i in v["ilanlar"]:
     if "grup" in i:
         assert {g["seviye"] for g in i["grup"]} == set(i["seviye"]), f"{ad}: grup öğrenim düzeyleri seviye alanıyla aynı değil"
     for g in i.get("grup", []):
-        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "ek"}, f"{ad}: grupta bilinmeyen alan"
+        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "guvenlik", "ek"}, f"{ad}: grupta bilinmeyen alan"
         assert g["min"] >= 0 and g.get("bolum", ["*"]) and g.get("cinsiyet", "Erkek") in ("Erkek", "Kadın"), f"{ad}: grup hatalı"
         assert set(g.get("ehliyet", [])) <= {"A2", "B", "C", "CE", "D"}, f"{ad}: ehliyet hatalı"
+        assert "guvenlik" not in g or (g["guvenlik"] and set(g["guvenlik"]) <= {"Silahlı", "Silahsız"}), f"{ad}: güvenlik kartı hatalı"
         d = g.get("dogum", [None, None])
         assert len(d) == 2 and [date.fromisoformat(x) for x in d if x] is not None, f"{ad}: doğum tarihi hatalı"
 # Listeden kalkan ilanlar silinmez, arsiv.json içinde durur. Uygulama bu dosyayı okumaz.
