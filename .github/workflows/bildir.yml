@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths: [ilanlar.json]
+  schedule:
+    - cron: '53 15 * * *' # her akşam 18.53 (Türkiye): yarın biten ilanlar, yoksa bir şey gitmez
   workflow_dispatch:
     inputs:
       ne:
@@ -36,7 +38,7 @@ jobs:
         env:
           FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
           ONCEKI: ${{ github.event.before }}
-          NE: ${{ inputs.ne }}
+          NE: ${{ github.event_name == 'schedule' && 'yarin-son-gun' || inputs.ne }}
           KIME: ${{ inputs.kime }}
           BASLIK: ${{ inputs.baslik }}
           METIN: ${{ inputs.metin }}
