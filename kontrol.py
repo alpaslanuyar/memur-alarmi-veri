@@ -26,7 +26,10 @@ for i in v["ilanlar"]:
     assert re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", i.get("eklenmeSaat", "")), f"{ad}: eklenmeSaat eksik. İlanın listeye girdiği İstanbul saatini SS:DD yaz, şu an {datetime.now(ZoneInfo('Europe/Istanbul')):%H:%M}"
     assert i["kadro"] > 0 and sum(d[1] for d in i["dagilim"]) == i["kadro"], f"{ad}: dağılım toplamı kadroya eşit değil"
     assert datetime.fromisoformat(i["bas"]) < datetime.fromisoformat(i["son"]), f"{ad}: tarihler hatalı"
-    assert i["seviye"] and set(i["seviye"]) <= {"Lise", "Önlisans", "Lisans"}, f"{ad}: öğrenim düzeyi hatalı"
+    assert i["seviye"] and set(i["seviye"]) <= {"İlköğretim", "Lise", "Önlisans", "Lisans"}, f"{ad}: öğrenim düzeyi hatalı"
+    # tur: "iskur" İŞKUR üzerinden alınan işçilerdir, uygulamada ayrı bölümde durur. Alan yoksa devlet ilanıdır.
+    assert i.get("tur", "iskur") == "iskur", f"{ad}: tur yalnızca iskur olabilir, devlet ilanında yazılmaz"
+    assert i["kpss"] != "istenmiyor" or (i.get("tur") == "iskur" and i["min"] == 0), f"{ad}: KPSS istenmiyor yalnızca İŞKUR ilanında yazılır"
     assert len(i["adim"]) == 3 and i["sart"], f"{ad}: adım veya şart eksik"
     assert resmi(i["basvuru"]), f"{ad}: başvuru linki resmi site değil"
     assert kaynak_uygun(i["kaynak"]), f"{ad}: kaynak linki izinli sitelerden değil"

@@ -9,7 +9,7 @@ on:
       konu:
         description: Deneme bildirimi kime gitsin (gerçek kullanıcılara gider)
         type: choice
-        options: [ilan-hepsi, ilan-lise, ilan-onlisans, ilan-lisans]
+        options: [ilan-hepsi, ilan-ilkogretim, ilan-lise, ilan-onlisans, ilan-lisans]
 permissions:
   contents: read
 concurrency: { group: bildir }

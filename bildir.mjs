@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const PROJE = 'memur-alarmi';
-const KONU = { 'ilan-hepsi': null, 'ilan-lise': 'Lise', 'ilan-onlisans': 'Önlisans', 'ilan-lisans': 'Lisans' };
+const KONU = { 'ilan-hepsi': null, 'ilan-ilkogretim': 'İlköğretim', 'ilan-lise': 'Lise', 'ilan-onlisans': 'Önlisans', 'ilan-lisans': 'Lisans' };
 const sayi = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const gun = (d) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' }).format(new Date(d));
 
