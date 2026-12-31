@@ -28,12 +28,18 @@ test('listede zaten olan ilan tekrar bildirilmez, aynı günkü ikinci ilan bild
   const e = { duyurular: [{ ...D(9, { kurum: 'Başka' }), goruldu: '2026-12-31T00:00:00Z' }] }, l = [{ kurum: 'İnönü Üniversitesi', bas: '2027-01-04T09:00:00+03:00' }];
   assert.equal(karsilastir(e, [D(1)], l, T).bildir.length, 0); assert.equal(karsilastir(e, [D(1), D(2)], l, T).bildir.length, 2);
 });
+test('ayrıntısı listeye girmeyen duyuru uygulamada görünür, girince kalkar', () => {
+  const e = { duyurular: [{ ...D(1), goruldu: '2026-12-30T00:00:00Z' }, { ...D(3, { tur: 'Yurt Dışı Eğitim İlanları', kurum: 'SPK' }), goruldu: '2026-12-30T00:00:00Z' }] }, akis = [D(1), D(2), D(3, { tur: 'Yurt Dışı Eğitim İlanları', kurum: 'SPK' })], g = (s) => s.duyurular.filter((d) => d.goster).map((d) => d.id);
+  const s = karsilastir(e, akis, [], T); assert.deepEqual(g(s), [id(1), id(2)]);
+  const l = [{ kurum: 'İnönü Üniversitesi', bas: '2027-01-05T09:00:00+03:00' }], y = karsilastir(s, akis, l, T); assert.deepEqual(g(y), [id(2)]); assert.equal(y.degisti, true); assert.equal(y.bildir.length, 0);
+  assert.equal(karsilastir(y, akis, l, T).degisti, false); assert.deepEqual(g(karsilastir(y, akis, [...l, l[0]], T)), []);
+});
 test('olağan dışı sayı bildirilmez, eski kayıt düşer', () => {
   const e = { duyurular: [{ ...D(99), goruldu: '2026-10-01T00:00:00Z' }] }, s = karsilastir(e, Array.from({ length: 16 }, (_, k) => D(k)), [], T);
   assert.ok(s.cok); assert.equal(s.bildir.length, 0); assert.equal(s.duyurular.length, 16);
 });
 test('mesajlar', () => {
-  assert.deepEqual(duyuruMesajlari([D(1)], T), [{ konu: 'ilan-hepsi', baslik: 'Yeni duyuruldu: İnönü Üniversitesi', govde: 'Sözleşmeli Personel Alımı. Başvuru 4 Ocak günü başlıyor.' }]);
+  assert.deepEqual(duyuruMesajlari([D(1)], T), [{ konu: 'ilan-hepsi', sayfa: 'yeni', baslik: 'Yeni duyuruldu: İnönü Üniversitesi', govde: 'Sözleşmeli Personel Alımı. Başvuru 4 Ocak günü başlıyor.' }]);
   const m = duyuruMesajlari([D(1), D(2, { kurum: 'B' }), D(3, { kurum: 'C' }), D(5, { kurum: 'Ç' }), D(4, { tur: 'A Grubu Memur (Kariyer Meslek)', bas: '2026-12-30T06:00:00Z' })], T);
   assert.equal(m[0].baslik, '5 yeni alım duyuruldu'); assert.match(m[0].govde, /ve 1 kurum daha$/);
   assert.deepEqual([m[1].konu, m[1].govde], ['ilan-lisans', 'Sözleşmeli Personel Alımı. Başvuru başladı.']); assert.deepEqual(duyuruMesajlari([], T), []);

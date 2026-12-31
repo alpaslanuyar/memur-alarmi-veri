@@ -1,4 +1,5 @@
-# Kariyer Kapısı'nın resmî akışına 10 dakikada bir bakar (07.00-24.00, Türkiye), yeni ilanı duyuru.json'a yazar ve bildirim gönderir.
+# Kariyer Kapısı'nın resmî akışına 10 dakikada bir bakar (07.00-24.00, Türkiye), yeni ilanı duyuru.json'a yazar;
+# İŞKUR'daki kamu işçi ilanlarından listede olmayanları ilanlar.json'a ekler. İkisi için de bildirim gönderir.
 # Durdurmak için: Actions > İlan robotu > ... > Disable workflow
 name: İlan robotu
 on:
@@ -12,28 +13,46 @@ jobs:
   robot:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
-      - name: Tara
+      - name: Kariyer Kapısı
         run: node robot.mjs tara "$RUNNER_TEMP/yeni.json"
+      - name: İŞKUR
+        if: ${{ !cancelled() }}
+        run: |
+          cp ilanlar.json "$RUNNER_TEMP/eski-liste.json"
+          node iskur.mjs || sonuc=$?
+          if ! python3 kontrol.py; then
+            git checkout -- ilanlar.json iskur.json
+            echo "::warning::Eklenen İŞKUR ilanı denetimden geçmedi, geri alındı"
+            if [ "$(date -u +%H)" = 09 ]; then sonuc=1; fi
+          fi
+          exit "${sonuc:-0}"
       # Önce kaydedilir, sonra bildirilir: kayıt olmazsa bildirim de gitmez, aynı ilan iki kez haber verilmez.
       - name: Kaydet
+        id: kaydet
+        if: ${{ !cancelled() }}
         env:
           DEPO_IZNI: ${{ github.token }}
         run: |
-          if git diff --quiet -- duyuru.json; then echo "Değişiklik yok"; exit 0; fi
+          if git diff --quiet; then echo "Değişiklik yok"; exit 0; fi
+          if ! git diff --quiet -- ilanlar.json; then cp ilanlar.json "$RUNNER_TEMP/yeni-liste.json"; fi
           git config user.name "İlan robotu"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "Robot: yeni duyurular" -- duyuru.json
+          git commit -qm "Robot: yeni ilanlar" -- duyuru.json iskur.json ilanlar.json
           adres="https://x-access-token:${DEPO_IZNI}@github.com/${GITHUB_REPOSITORY}.git"
           for k in 1 2 3; do
-            if git push -q "$adres" HEAD:main; then exit 0; fi
+            if git push -q "$adres" HEAD:main; then echo "tamam=1" >> "$GITHUB_OUTPUT"; exit 0; fi
             git fetch -q --depth=50 "$adres" main && git rebase -q FETCH_HEAD || { git rebase --abort || true; break; }
           done
-          echo "::error::Kaydedilemedi, bildirim gönderilmedi. Sonraki çalışmada yeniden denenecek."; exit 1
+          echo "::warning::Liste aynı anda başka yerden değişti. Kaydedilmedi, bildirilmedi; sonraki çalışmada yeniden denenecek."
       - name: Bildir
+        if: ${{ !cancelled() && steps.kaydet.outputs.tamam == '1' }}
         env:
           FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
-        run: node robot.mjs bildir "$RUNNER_TEMP/yeni.json"
+        run: |
+          node robot.mjs bildir "$RUNNER_TEMP/yeni.json" || sonuc=$?
+          if [ -f "$RUNNER_TEMP/yeni-liste.json" ]; then node bildir.mjs "$RUNNER_TEMP/eski-liste.json" "$RUNNER_TEMP/yeni-liste.json" || sonuc=$?; fi
+          exit "${sonuc:-0}"

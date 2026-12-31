@@ -3,6 +3,11 @@
   Access-Control-Allow-Origin: *
   X-Content-Type-Options: nosniff
 
+/duyuru.json
+  Cache-Control: public, max-age=120
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+
 /takvim.json
   Cache-Control: public, max-age=120
   Access-Control-Allow-Origin: *

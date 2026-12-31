@@ -25,11 +25,12 @@ test('şartlar metinden', () => {
   assert.deepEqual(a.ek, ['İlanda 18-50 yaş şartı var', 'En az 1 yıl deneyim', 'B sınıfı ehliyet']); assert.equal(a.cinsiyet, 'Erkek'); assert.equal(a.ehliyetsiz, false); assert.equal(a.acikBolum, true);
   const b = ayrinti(detay({ ozel: 'Medeni haklarını kullanma ehliyetine sahip olmak. Ziraat bölümünden mezun olmak. Bayan personel tercih edilecektir. 18 yaşını doldurmuş olmak.' }));
   assert.deepEqual(b.ek, ['Bölüm şartını ilandan kontrol et', 'Cinsiyet şartını ilandan kontrol et']); assert.equal(b.ehliyetsiz, true); assert.equal(b.acikBolum, false); assert.equal(b.cinsiyet, undefined);
+  assert.deepEqual(ayrinti(detay({ ozel: '18 yaşını tamamlamış olmak ve 36 yaşından gün almamış olmak.' })).ek, ['İlanda üst yaş sınırı var: 36']); assert.deepEqual(ayrinti(detay({ ozel: 'Yaş sınırı 35 olarak uygulanır.' })).ek, ['Yaş şartını ilandan kontrol et']);
 });
 test('aynı kurumun kayıtları tek ilan olur', () => {
   const l = [S({ no: '00000000001' }, { baslik: 'Sınava Tabi', bolum: [['MAKİNE', 'Önlisans']] }), S({ no: '00000000002', kadro: 20, yer: 'MERSİN / AKDENİZ' }, { baslik: 'Sınava Tabi', bolum: [['MAKİNE', 'Önlisans']] }), S({ no: '00000000003', ozel: 'eskihukumlu' }, {})], g = grupla(l);
   assert.deepEqual(g.map((x) => x.length), [2, 1]);
-  const i = ilanYap(g[0], T); assert.deepEqual([i.id, i.kurum, i.unvan, i.kadro, i.kpss, i.eklenmeSaat, i.son], ['iskur-tcdd-tasimacilik-20270104', 'TCDD Taşımacılık', 'Tren Makinisti (Demiryolu)', 28, 'P93', '12:00', '2027-01-04T23:59:00+03:00']);
+  const i = ilanYap(g[0], T); assert.deepEqual([i.id, i.kurum, i.unvan, i.kadro, i.kpss, i.eklenmeSaat, i.son], ['iskur-tcdd-tasimacilik-20270104-kpss', 'TCDD Taşımacılık', 'Tren Makinisti (Demiryolu)', 28, 'P93', '12:00', '2027-01-04T23:59:00+03:00']);
   assert.deepEqual(i.dagilim, [['Mersin', 20], ['Edirne', 8]]); assert.deepEqual(i.grup, [{ seviye: 'Önlisans', min: 0, bolum: ['Makine'], ehliyet: [] }]);
   const h = ilanYap(g[1], T); assert.match(h.id, /-eski-hukumlu$/); assert.equal(h.kpss, 'istenmiyor'); assert.ok(h.sart.includes('Yalnızca eski hükümlü adaylar başvurabilir'));
   assert.equal(ilanYap(g[0], T + 9e7, { ...i, eklenme: '2026-12-01' }).eklenme, '2026-12-01');
