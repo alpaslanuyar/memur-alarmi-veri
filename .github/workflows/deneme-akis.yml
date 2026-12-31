@@ -30,10 +30,10 @@ jobs:
           for n,ic in re.findall(r'<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)</select>',t):
               if 'Ogrenim' in n or 'Kisisel' in n or 'Page' in n or 'Grid' in n: print('P1',n,[(a,duz(b)) for a,b in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>([^<]*)',ic)][:20])
           l=[]
-          for tr in re.split(r'<tr style="background-color',t)[1:]:
+          for tr in re.split(r'PopupJobDetails\(',t)[1:]:
               g=lambda k:(lambda m: duz(m[1]) if m else None)(re.search(r'id="[^"]*'+k+r'"[^>]*>([\s\S]*?)</span>',tr))
-              m=re.search(r'uiID=([^&]+)&#39;',tr); a=re.search(r'font-weight:bold;">([\s\S]*?)</a>',tr)
-              l.append((m and m[1],a and duz(a[1]),g('ctlIsverenDL'),duz(tr)[-260:],re.findall(r'src="\.\./Images/([^"]+)"',tr)))
+              m=re.search(r'uiID=([^&]+)&#39;',tr); a=re.search(r'>([\s\S]*?)</a>',tr)
+              l.append((m and m[1],a and duz(a[1]),g('ctlIsverenDL'),g('ctlCalismaYeriDL'),g('ctlSonBasvuruTarihi'),g('Label9'),re.findall(r'src="\.\./Images/([^"]+)"',tr)))
           print('N',len(l))
           for x in l[:3]: print('X',x)
           print('SPAN',sorted({re.sub(r'ctl\d+_','',s) for s in re.findall(r'<span id="ctl04_ctlGridAcikIslerListeDetail_ctl0?2_([^"]+)"',t)}))
