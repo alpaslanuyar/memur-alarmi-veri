@@ -19,7 +19,7 @@ export const coz = (x) => x.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
   .replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 // Tamamı büyük harfli kurum adını okunur yapar: "İNÖNÜ ÜNİVERSİTESİ" -> "İnönü Üniversitesi". Kısaltmalara dokunmaz.
-const KISALTMA = new Set(['TCDD', 'DHMİ', 'TİKA', 'SPK', 'BDDK', 'TRT', 'TÜBİTAK', 'TÜİK', 'TSE', 'PTT', 'MTA', 'TKİ', 'TTK', 'TPAO', 'BOTAŞ', 'TEİAŞ', 'TEDAŞ', 'EÜAŞ', 'TMO', 'ÖSYM', 'YÖK', 'SGK', 'KGM', 'DSİ', 'MSB', 'AFAD', 'KOSGEB', 'RTÜK', 'EPDK', 'BTK', 'TMSF', 'KVKK', 'A.Ş.', 'T.C.', 'ARFF']);
+const KISALTMA = new Set(['TCDD', 'DHMİ', 'TİKA', 'SPK', 'BDDK', 'TRT', 'TÜBİTAK', 'TÜİK', 'TSE', 'PTT', 'MTA', 'TKİ', 'TTK', 'TPAO', 'BOTAŞ', 'TEİAŞ', 'TEDAŞ', 'EÜAŞ', 'TMO', 'ÖSYM', 'YÖK', 'SGK', 'KGM', 'DSİ', 'MSB', 'AFAD', 'KOSGEB', 'RTÜK', 'EPDK', 'BTK', 'TMSF', 'KVKK', 'İKA', 'A.Ş.', 'T.C.', 'ARFF']);
 // Listede kısa adıyla duran kurumlar. Hem bildirim kısa olur hem listedeki ilanla eşleşir.
 const KISA = [[/devlet demiryolları taşımacılık|tcdd taşımacılık/, 'TCDD Taşımacılık'], [/devlet demiryolları/, 'TCDD'], [/devlet hava meydanları/, 'DHMİ'], [/türkiye şeker fabrikaları/, 'Türkşeker'], [/türk işbirliği ve koordinasyon/, 'TİKA'], [/yükseköğretim kurulu/, 'YÖK'], [/sermaye piyasası kurulu/, 'SPK']];
 export const kurumAdi = (x) => KISA.find(([k]) => k.test(kucuk(x)))?.[1] ?? okunur(x.replace(/GENELMÜDÜR/, 'GENEL MÜDÜR')).replace(/ Rektörlüğü$/, '').replace(/ Belediye Başkanlığı$/, ' Belediyesi');
@@ -54,8 +54,13 @@ export function karsilastir(eski, akis, ilanlar, simdi = Date.now()) {
   const acik = new Set(akis.map((d) => d.id));
   const kalan = eski.duyurular.filter((d) => acik.has(d.id) || new Date(d.goruldu).getTime() > simdi - 60 * GUN);
   const es = (l, d) => l.filter((x) => ayni(x.kurum, d.kurum) && gunNo(x.bas) === gunNo(d.bas)).length;
+  // goster: uygulamanın "Yeni ilanlar" ekranında, ayrıntısı listeye girene kadar görünür.
+  const yakin = (l, d) => l.filter((x) => ayni(x.kurum, d.kurum) && Math.abs(new Date(x.bas) - new Date(d.bas)) <= 1.5 * GUN), sira = (a, b) => new Date(b.goruldu) - new Date(a.goruldu);
+  const hepsi = [...kalan, ...ilk], alim = hepsi.filter((d) => acik.has(d.id) && alimMi(d));
+  const gorunen = new Set(alim.filter((d) => yakin(alim, d).sort(sira).slice(0, Math.max(0, yakin(alim, d).length - yakin(ilanlar, d).length)).includes(d)).map((d) => d.id));
+  const duyurular = hepsi.map(({ goster, ...d }) => (gorunen.has(d.id) ? { ...d, goster: true } : d));
   const bildir = ilk.filter((d) => alimMi(d) && es(ilanlar, d) < es(akis, d));
-  return { duyurular: [...kalan, ...ilk], ilk, degisti: ilk.length > 0 || kalan.length !== eski.duyurular.length, bildir: eski.duyurular.length && bildir.length <= COK ? bildir : [], cok: bildir.length > COK };
+  return { duyurular, ilk, degisti: JSON.stringify(duyurular) !== JSON.stringify(eski.duyurular), bildir: eski.duyurular.length && bildir.length <= COK ? bildir : [], cok: bildir.length > COK };
 }
 // Akış öğrenim düzeyini yazmaz. Yalnızca A grubu kadrolar kesin olarak lisans ister; diğerlerinde "Bana uygun" seçenlere ayrıntı eklenince haber gider.
 export function duyuruMesajlari(l, simdi = Date.now()) {
@@ -63,10 +68,10 @@ export function duyuruMesajlari(l, simdi = Date.now()) {
     if (!x.length) return [];
     if (x.length === 1) {
       const d = x[0], g = gun(d.bas);
-      return [{ konu, baslik: kisalt(`Yeni duyuruldu: ${d.kurum}`, 90), govde: `${d.ad}. ${new Date(d.bas).getTime() > simdi ? `Başvuru ${g} günü başlıyor.` : 'Başvuru başladı.'}` }];
+      return [{ konu, sayfa: 'yeni', baslik: kisalt(`Yeni duyuruldu: ${d.kurum}`, 90), govde: `${d.ad}. ${new Date(d.bas).getTime() > simdi ? `Başvuru ${g} günü başlıyor.` : 'Başvuru başladı.'}` }];
     }
     const ad = [...new Set(x.map((d) => kisalt(d.kurum, 50)))];
-    return [{ konu, baslik: `${x.length} yeni alım duyuruldu`, govde: ad.slice(0, 3).join(', ') + (ad.length > 3 ? ` ve ${ad.length - 3} kurum daha` : '') }];
+    return [{ konu, sayfa: 'yeni', baslik: `${x.length} yeni alım duyuruldu`, govde: ad.slice(0, 3).join(', ') + (ad.length > 3 ? ` ve ${ad.length - 3} kurum daha` : '') }];
   });
 }
 

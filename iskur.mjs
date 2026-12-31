@@ -49,10 +49,11 @@ export function ayrinti(html) {
   if (bolum.length && bolum.every((x) => x.s !== undefined)) for (const x of bolum) (seviye[SEVIYE[x.s]] ??= []).push(/^fark ?etmez$/i.test(x.ad) ? '*' : x.ad);
   else if (a !== undefined && b !== undefined && a <= b) for (let i = a; i <= b; i++) seviye[SEVIYE[i]] = null;
   else return null;
-  const o = kucuk(ozel), yas = o.match(/(\d{2})\s*[-–]\s*(\d{2})\s*yaş/), ust = o.match(/(\d{2}) yaş(?:ından gün|ını (?:doldurma|geçme|tamamlama|aşma|bitirme))\w*/), ek = [];
+  const o = kucuk(ozel), yas = o.match(/(\d{2})\s*[-–]\s*(\d{2})\s*yaş/), ust = [...o.matchAll(/(\d{2}) yaş(?:ından gün alma|ını (?:doldurma|geçme|tamamlama|aşma|bitirme))\p{L}*/gu)].map((m) => m[1]).find((x) => x > 25), ek = [];
+  const yasVar = /yaş(?:ı|\s|,|\.)/.test(o.replace(/18 yaşını?\s+(?:tamamla|doldur|bitir)/g, ''));
   // Alım ya kurayla ya KPSS sırasıyla yapılır; hangisi olduğu genel hususların başlığında yazar.
   const baslik = kucuk(genel).slice(0, 250), kura = /doğrudan kuraya tabi/.test(baslik) ? 'KPSS yok, doğrudan noter kurasıyla alınır' : /kura ve kurum sınavına tabi/.test(baslik) ? 'KPSS yok, noter kurası ve kurumun sınavıyla alınır' : '', sinav = /\) sınava tabi/.test(baslik);
-  if (yas) ek.push(`İlanda ${yas[1]}-${yas[2]} yaş şartı var`); else if (ust && ust[1] !== '18') ek.push(`İlanda üst yaş sınırı var: ${ust[1]}`);
+  if (yas) ek.push(`İlanda ${yas[1]}-${yas[2]} yaş şartı var`); else if (ust) ek.push(`İlanda üst yaş sınırı var: ${ust}`); else if (yasVar) ek.push('Yaş şartını ilandan kontrol et');
   const yil = nitelik.match(/Meslek Deneyim .*? (\d{1,2}) Yıl/)?.[1]; if (yil && yil !== '0') ek.push(`En az ${yil} yıl deneyim`);
   const arac = o.match(/\b([a-e]\d?e?) sınıfı (?:sürücü|ehliyet)/)?.[1], aracVar = /sürücü belge|sınıfı (?:sürücü|ehliyet)|ehliyeti olan/.test(o);
   if (aracVar) ek.push(arac ? `${arac.toUpperCase()} sınıfı ehliyet` : 'Ehliyet şartını ilandan kontrol et');
@@ -85,14 +86,14 @@ export function ilanYap(l, simdi, eski) { // l: aynı ilanın kayıtları, her b
     grup.push(meslek.length > 1 ? { seviye: g.seviye, min: 0, ad: meslekAdi(y.meslek), ...g } : g);
   }
   return {
-    id: eski?.id ?? `iskur-${slug(kurum)}-${x.son.replaceAll('-', '')}${ozel ? '-' + slug(ozel) : ''}${statu === 'Geçici işçi' ? '-gecici' : ''}`,
+    id: eski?.id ?? `iskur-${slug(kurum)}-${x.son.replaceAll('-', '')}${ozel ? '-' + slug(ozel) : ''}${statu === 'Geçici işçi' ? '-gecici' : ''}${kpssli ? '-kpss' : ''}`,
     tur: 'iskur', eklenme: eski?.eklenme ?? ist.slice(0, 10), eklenmeSaat: eski?.eklenmeSaat ?? ist.slice(11, 16), kurum,
     unvan: (meslek.length <= 3 ? meslek.join(', ') : `${statu}, ${meslek.length} meslek`) + (ozel ? ` (${ozel})` : ''),
     kadro: l.reduce((t, y) => t + y.kadro, 0), statu, seviye,
     kpss: kpssli ? seviye.map((s) => KPSS[s]).filter(Boolean).join(', ') || 'ilanda yazıyor' : kura ? 'istenmiyor' : 'ilanda yazıyor', min: 0,
     bas: eski?.bas ?? `${ist.slice(0, 10)}T00:00:00+03:00`, son: `${x.son}T23:59:00+03:00`,
     dagilim: meslek.length > 1 ? topla(l, (y) => meslekAdi(y.meslek)) : iller.length > 1 && l.every((y) => y.il) ? topla(l, (y) => y.il) : [[meslek[0], l.reduce((t, y) => t + y.kadro, 0)]],
-    sart: [kpssli ? 'KPSS sırasına göre alınır, puan türünü İŞKUR ilanından kontrol et' : kura ? l[0].d.kura : 'KPSS isteniyor mu, İŞKUR ilanından kontrol et', oturma || 'Nerede oturanların başvurabildiğini İŞKUR ilanından kontrol et', ...(ozel ? [`Yalnızca ${ozel} adaylar başvurabilir`] : []), ...ortak, 'Aynı kurumun aynı tarihli ilanlarından yalnızca birine başvurulur', 'Şartların tamamını ve son günün saatini İŞKUR ilanından oku'],
+    sart: [kpssli ? 'KPSS sırasına göre alınır, puan türünü İŞKUR ilanından kontrol et' : kura ? l[0].d.kura : 'KPSS isteniyor mu, İŞKUR ilanından kontrol et', oturma || 'Nerede oturanların başvurabildiğini İŞKUR ilanından kontrol et', ...(ozel ? [`Yalnızca ${ozel} adaylar başvurabilir`] : []), ...ortak, ...(l.length > 1 ? ['Aynı kurumun aynı tarihli ilanlarından yalnızca birine başvurulur'] : []), 'Şartların tamamını ve son günün saatini İŞKUR ilanından oku'],
     adim: ["İŞKUR e-Şube'ye e-Devlet ile gir veya en yakın İŞKUR müdürlüğüne git", "Açık İş İlanları'nda işyeri türünü Kamu seç, ilanı bul", `${gunYazi} dolmadan başvuruyu tamamla`],
     basvuru: ARA, kaynak: l.length === 1 && x.uid ? `${KOK}AcikIsIlanDetay.aspx?uiID=${x.uid}` : ARA, kaynakAd: 'İŞKUR',
     ...(iller.length && l.every((y) => y.il) ? { iller } : {}), grup,
@@ -157,10 +158,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     for (const g of s.ekle) {
       for (const x of g) x.d = ayrinti(await al(`${KOK}AcikIsIlanDetay.aspx?uiID=${x.uid}`));
       if (g.some((x) => !x.d)) { console.log(`::warning::${g[0].kurum}: ayrıntı okunamadı, eklenmedi`); continue; }
-      const id = ilanYap(g, simdi).id, k = v.ilanlar.findIndex((i) => i.id === id), i = ilanYap(g, simdi, v.ilanlar[k]);
-      if (k < 0) v.ilanlar.push(i); else v.ilanlar[k] = i;
-      isle.push(...g); console.log(`${k < 0 ? 'Eklendi' : 'Yenilendi'}: ${i.kurum} | ${i.unvan} | ${i.kadro} | ${i.kpss} | son ${i.son.slice(0, 10)}`);
-      if (process.env.GOSTER) console.log('KAYIT ' + JSON.stringify(i));
+      isle.push(...g);
+      for (const h of [g.filter((x) => x.d.sinav), g.filter((x) => !x.d.sinav)].filter((h) => h.length)) { // KPSS'li ve kuralı alımlar ayrı ilandır.
+        const id = ilanYap(h, simdi).id, k = v.ilanlar.findIndex((i) => i.id === id), i = ilanYap(h, simdi, v.ilanlar[k]);
+        if (k < 0) v.ilanlar.push(i); else v.ilanlar[k] = i;
+        console.log(`${k < 0 ? 'Eklendi' : 'Yenilendi'}: ${i.kurum} | ${i.unvan} | ${i.kadro} | ${i.kpss} | son ${i.son.slice(0, 10)}`);
+        if (process.env.GOSTER) console.log('KAYIT ' + JSON.stringify(i));
+      }
     }
     if (isle.length) {
       const esik = gunNo(simdi - 30 * GUN), gorulen = Object.fromEntries([...Object.entries(durum.gorulen).filter(([, son]) => son >= esik), ...isle.map((x) => [x.no, x.son])].sort());
