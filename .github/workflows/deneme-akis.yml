@@ -1,0 +1,15 @@
+# Geçici deneme: resmî akış GitHub sunucusundan açılıyor mu. Gizli anahtar kullanmaz, hiçbir şey yazmaz.
+name: Akış denemesi
+on:
+  push:
+    branches: [deneme-akis]
+permissions: {}
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          curl -sS -m 30 -o rss.xml -w 'kod=%{http_code} tur=%{content_type} boyut=%{size_download} sure=%{time_total}\n' https://kariyerkapisi.gov.tr/rss || true
+          echo "ilan=$(grep -o '<item' rss.xml | wc -l)"
+          head -c 900 rss.xml || true
