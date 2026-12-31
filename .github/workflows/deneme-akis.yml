@@ -1,0 +1,13 @@
+name: Akış denemesi
+on:
+  push:
+    branches: [deneme-akis]
+permissions:
+  contents: read
+jobs:
+  deneme:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 deneme/bul.py
