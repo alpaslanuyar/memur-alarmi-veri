@@ -1,5 +1,9 @@
 name: Liste denetimi
-on: [push, pull_request]
+# Deneme dallarında çalışmaz, yoksa her yarım deneme için e-posta gider.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
