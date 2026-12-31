@@ -1,4 +1,4 @@
-# Geçici deneme: resmî sayfalar GitHub sunucusundan açılıyor mu. Her adrese bir kez bakar, hiçbir şey yazmaz.
+# Geçici deneme: İŞKUR'un herkese açık sayfalarının yapısına bakar, hiçbir şey yazmaz.
 name: Akış denemesi
 on:
   push:
@@ -10,7 +10,23 @@ jobs:
     timeout-minutes: 4
     steps:
       - run: |
-          for u in https://www.iskur.gov.tr/ https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx https://kamuilan.sbb.gov.tr/; do
-            curl -sSL -m 25 -o o -w "SONUC $u %{http_code} %{content_type} %{size_download} %{url_effective}\n" "$u" 2>&1 || echo "SONUC $u baglanamadi"
-            echo "SONUC baslik: $(grep -oi '<title>[^<]*' o | head -1)"; rm -f o
-          done
+          cat > /tmp/a.py <<'P'
+          import re,urllib.request,html
+          def al(u):
+              try:
+                  r=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0 (memur-alarmi deneme)'}),timeout=30); return r.status,r.read().decode('utf-8','replace')
+              except Exception as e: return str(e),''
+          for u in ('https://www.iskur.gov.tr/robots.txt','https://esube.iskur.gov.tr/robots.txt'):
+              s,t=al(u); print('S',u,s,t[:600].replace('\n',' / '))
+          s,t=al('https://www.iskur.gov.tr/')
+          for h,a in sorted(set(re.findall(r'<a[^>]+href="([^"]+)"[^>]*>\s*([\s\S]*?)</a>',t))):
+              a=re.sub(r'<[^>]+>|\s+',' ',html.unescape(a)).strip()
+              if re.search(r'ilan|kamu|kurumd|istihdam|rss|acik-?is',(h+a).lower()): print('L',h[:140],'|',a[:90])
+          s,t=al('https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx')
+          print('S form',re.findall(r'<form[^>]+>',t)[:2])
+          for x in re.findall(r'<(?:input|select|button)[^>]+>',t):
+              n=re.search(r'name="([^"]+)"',x); y=re.search(r'type="([^"]+)"',x); v=re.search(r'value="([^"]*)"',x)
+              if n and not n[1].startswith('__VIEW'): print('F',n[1],y and y[1],(v[1] if v else '')[:50])
+          for k in ('captcha','recaptcha','g-recaptcha','Kamu'): print('S',k,[html.unescape(re.sub(r'\s+',' ',t[max(0,m.start()-90):m.start()+90])) for m in list(re.finditer(k,t))[:4]])
+          P
+          python3 /tmp/a.py
