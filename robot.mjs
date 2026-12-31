@@ -46,7 +46,7 @@ export function oku(xml) {
 export const alimMi = (d) => !/yurt dışı eğitim|belge başvurusu|(^|,\s*)staj|akademik|öğretim/.test(kucuk(d.tur))
   && !/sonuç|öğretim (üyesi|görevlisi|elemanı)|araştırma görevlisi/.test(kucuk(d.ad));
 // Aynı kurumun aynı gün başlayan ilanı listede zaten varsa bildirimi daha önce gitmiştir.
-const sade = (x) => kucuk(x).replace(/^t\.c\.\s*/, '').replace(/\s+/g, ' ').trim();
+const sade = (x) => kucuk(x).replace(/^t\.c\.\s*/, '').replace(/\s+/g, ' ').replace(/ belediye başkanlığı$/, ' belediyesi').trim();
 export const ayni = (a, b) => { const [x, y] = [sade(a), sade(b)]; return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 export function karsilastir(eski, akis, ilanlar, simdi = Date.now()) {
   const bilinen = new Set(eski.duyurular.map((d) => d.id));
@@ -55,7 +55,9 @@ export function karsilastir(eski, akis, ilanlar, simdi = Date.now()) {
   const kalan = eski.duyurular.filter((d) => acik.has(d.id) || new Date(d.goruldu).getTime() > simdi - 60 * GUN);
   const es = (l, d) => l.filter((x) => ayni(x.kurum, d.kurum) && gunNo(x.bas) === gunNo(d.bas)).length;
   // goster: uygulamanın "Yeni ilanlar" ekranında, ayrıntısı listeye girene kadar görünür.
-  const yakin = (l, d) => l.filter((x) => ayni(x.kurum, d.kurum) && Math.abs(new Date(x.bas) - new Date(d.bas)) <= 1.5 * GUN), sira = (a, b) => new Date(b.goruldu) - new Date(a.goruldu);
+  // Bağlı kuruluşun ilanı akışta bakanlık adıyla gelir, kuruluşun adı başlıktadır.
+  const kurumu = (x, d) => ayni(x.kurum, d.kurum) || (sade(x.kurum).length > 8 && sade(d.ad).includes(sade(x.kurum)));
+  const yakin = (l, d) => l.filter((x) => kurumu(x, d) && Math.abs(new Date(x.bas) - new Date(d.bas)) <= 1.5 * GUN), sira = (a, b) => new Date(b.goruldu) - new Date(a.goruldu);
   const hepsi = [...kalan, ...ilk], alim = hepsi.filter((d) => acik.has(d.id) && alimMi(d));
   const gorunen = new Set(alim.filter((d) => yakin(alim, d).sort(sira).slice(0, Math.max(0, yakin(alim, d).length - yakin(ilanlar, d).length)).includes(d)).map((d) => d.id));
   const duyurular = hepsi.map(({ goster, ...d }) => (gorunen.has(d.id) ? { ...d, goster: true } : d));

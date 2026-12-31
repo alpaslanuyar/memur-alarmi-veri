@@ -44,3 +44,11 @@ test('mesajlar', () => {
   assert.equal(m[0].baslik, '5 yeni alım duyuruldu'); assert.match(m[0].govde, /ve 1 kurum daha$/);
   assert.deepEqual([m[1].konu, m[1].govde], ['ilan-lisans', 'Sözleşmeli Personel Alımı. Başvuru başladı.']); assert.deepEqual(duyuruMesajlari([], T), []);
 });
+
+test('bağlı kuruluşun ya da belediyenin ilanı listedeyse duyurusu ayrıca gösterilmez', () => {
+  const d = (n, kurum, ad, bas) => ({ id: `00000000-0000-4000-8000-00000000000${n}`, kurum, ad, tur: 'Sözleşmeli Personel İlanları', bas });
+  const akis = [d(1, 'Kültür ve Turizm Bakanlığı', 'Kapadokya Alan Başkanlığı 15 Sürekli İşçi Personel Alım İlanı', '2026-12-27T21:00:00Z'), d(2, 'Tekirdağ Büyükşehir Belediye Başkanlığı', 'Memur Alım İlanı', '2027-02-01T05:00:00Z'), d(3, 'Danıştay Başkanlığı', 'Personel Alımı', '2027-01-03T21:01:00Z')];
+  const ilanlar = [{ kurum: 'Kapadokya Alan Başkanlığı', bas: '2026-12-28T00:00:00+03:00' }, { kurum: 'Tekirdağ Büyükşehir Belediyesi', bas: '2027-02-01T00:00:00+03:00' }];
+  const s = karsilastir({ duyurular: [] }, akis, ilanlar, Date.parse('2026-12-31T12:00:00Z'));
+  assert.deepEqual(s.duyurular.filter((x) => x.goster).map((x) => x.kurum), ['Danıştay Başkanlığı']);
+});
