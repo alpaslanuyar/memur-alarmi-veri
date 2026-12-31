@@ -1,0 +1,39 @@
+# Kariyer Kapısı'nın resmî akışına 10 dakikada bir bakar (07.00-24.00, Türkiye), yeni ilanı duyuru.json'a yazar ve bildirim gönderir.
+# Durdurmak için: Actions > İlan robotu > ... > Disable workflow
+name: İlan robotu
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 4-20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: robot }
+jobs:
+  robot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Tara
+        run: node robot.mjs tara "$RUNNER_TEMP/yeni.json"
+      # Önce kaydedilir, sonra bildirilir: kayıt olmazsa bildirim de gitmez, aynı ilan iki kez haber verilmez.
+      - name: Kaydet
+        env:
+          DEPO_IZNI: ${{ github.token }}
+        run: |
+          if git diff --quiet -- duyuru.json; then echo "Değişiklik yok"; exit 0; fi
+          git config user.name "İlan robotu"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "Robot: yeni duyurular" -- duyuru.json
+          adres="https://x-access-token:${DEPO_IZNI}@github.com/${GITHUB_REPOSITORY}.git"
+          for k in 1 2 3; do
+            if git push -q "$adres" HEAD:main; then exit 0; fi
+            git fetch -q --depth=50 "$adres" main && git rebase -q FETCH_HEAD || { git rebase --abort || true; break; }
+          done
+          echo "::error::Kaydedilemedi, bildirim gönderilmedi. Sonraki çalışmada yeniden denenecek."; exit 1
+      - name: Bildir
+        env:
+          FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
+        run: node robot.mjs bildir "$RUNNER_TEMP/yeni.json"

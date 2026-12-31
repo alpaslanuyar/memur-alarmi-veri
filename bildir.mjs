@@ -95,7 +95,7 @@ export function jwt(a, simdi = Math.floor(Date.now() / 1000)) {
   const g = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: a.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: simdi, exp: simdi + 600 })}`;
   return `${g}.${createSign('RSA-SHA256').update(g).sign(a.private_key, 'base64url')}`;
 }
-async function gonder(liste) {
+export async function gonder(liste) {
   const a = JSON.parse(process.env.FIREBASE_ANAHTAR);
   if (a.project_id !== PROJE) throw new Error('Anahtar başka bir projeye ait');
   const t = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: jwt(a) }) });
