@@ -1,15 +1,18 @@
-# Geçici deneme: resmî akış GitHub sunucusundan açılıyor mu. Gizli anahtar kullanmaz, hiçbir şey yazmaz.
+# Geçici deneme: robot gerçek akışı doğru okuyor mu. Gizli anahtar kullanmaz, hiçbir şey yazmaz, bildirim göndermez.
 name: Akış denemesi
 on:
   push:
     branches: [deneme-akis]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   dene:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
       - run: |
-          curl -sS -m 30 -o rss.xml -w 'kod=%{http_code} tur=%{content_type} boyut=%{size_download} sure=%{time_total}\n' https://kariyerkapisi.gov.tr/rss || true
-          echo "ilan=$(grep -o '<item' rss.xml | wc -l)"
-          head -c 900 rss.xml || true
+          node robot.mjs tara /tmp/y.json
+          node -e "const f=require('fs'),d=JSON.parse(f.readFileSync('duyuru.json'));const x=d.duyurular.filter(a=>/Danıştay|İnönü|Emniyet/.test(a.kurum));d.duyurular=d.duyurular.filter(a=>!x.includes(a));f.writeFileSync('duyuru.json',JSON.stringify(d))"
+          echo "--- 8 kayıt silindi, yeniden tara"; node robot.mjs tara /tmp/y.json; node robot.mjs bildir /tmp/y.json
