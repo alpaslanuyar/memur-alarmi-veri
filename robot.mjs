@@ -9,20 +9,20 @@ import { gonder } from './bildir.mjs';
 const AKIS = 'https://kariyerkapisi.gov.tr/rss';
 const COK = 15; // Bir seferde bundan fazlası yeni görünüyorsa site değişmiştir; kaydedilir ama bildirilmez.
 const GUN = 86400000;
-const gunNo = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+export const gunNo = (d) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
 const gun = (d) => new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' }).format(new Date(d));
-const kucuk = (x) => x.toLocaleLowerCase('tr-TR');
+export const kucuk = (x) => x.toLocaleLowerCase('tr-TR');
 const kisalt = (x, n) => (x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x);
 const HARF = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
-const coz = (x) => x.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
+export const coz = (x) => x.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
   .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(lt|gt|quot|apos|amp));/gi, (_, o, h, a) => (a ? HARF[a.toLowerCase()] : String.fromCodePoint(Math.min(o ? +o : parseInt(h, 16), 0x10ffff))))
   .replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
 
 // Tamamı büyük harfli kurum adını okunur yapar: "İNÖNÜ ÜNİVERSİTESİ" -> "İnönü Üniversitesi". Kısaltmalara dokunmaz.
 const KISALTMA = new Set(['TCDD', 'DHMİ', 'TİKA', 'SPK', 'BDDK', 'TRT', 'TÜBİTAK', 'TÜİK', 'TSE', 'PTT', 'MTA', 'TKİ', 'TTK', 'TPAO', 'BOTAŞ', 'TEİAŞ', 'TEDAŞ', 'EÜAŞ', 'TMO', 'ÖSYM', 'YÖK', 'SGK', 'KGM', 'DSİ', 'MSB', 'AFAD', 'KOSGEB', 'RTÜK', 'EPDK', 'BTK', 'TMSF', 'KVKK', 'A.Ş.', 'T.C.', 'ARFF']);
 // Listede kısa adıyla duran kurumlar. Hem bildirim kısa olur hem listedeki ilanla eşleşir.
-const KISA = [[/devlet demiryolları taşımacılık/, 'TCDD Taşımacılık'], [/devlet demiryolları/, 'TCDD'], [/devlet hava meydanları/, 'DHMİ'], [/türk işbirliği ve koordinasyon/, 'TİKA'], [/yükseköğretim kurulu/, 'YÖK'], [/sermaye piyasası kurulu/, 'SPK']];
-export const kurumAdi = (x) => KISA.find(([k]) => k.test(kucuk(x)))?.[1] ?? okunur(x).replace(/ Rektörlüğü$/, '');
+const KISA = [[/devlet demiryolları taşımacılık|tcdd taşımacılık/, 'TCDD Taşımacılık'], [/devlet demiryolları/, 'TCDD'], [/devlet hava meydanları/, 'DHMİ'], [/türkiye şeker fabrikaları/, 'Türkşeker'], [/türk işbirliği ve koordinasyon/, 'TİKA'], [/yükseköğretim kurulu/, 'YÖK'], [/sermaye piyasası kurulu/, 'SPK']];
+export const kurumAdi = (x) => KISA.find(([k]) => k.test(kucuk(x)))?.[1] ?? okunur(x.replace(/GENELMÜDÜR/, 'GENEL MÜDÜR')).replace(/ Rektörlüğü$/, '').replace(/ Belediye Başkanlığı$/, ' Belediyesi');
 export const okunur = (x) => (x !== x.toLocaleUpperCase('tr-TR') ? x : x.split(' ').map((s) => {
   if (KISALTMA.has(s.replace(/[(),]/g, ''))) return s;
   const k = kucuk(s);
@@ -47,7 +47,7 @@ export const alimMi = (d) => !/yurt dışı eğitim|belge başvurusu|(^|,\s*)sta
   && !/sonuç|öğretim (üyesi|görevlisi|elemanı)|araştırma görevlisi/.test(kucuk(d.ad));
 // Aynı kurumun aynı gün başlayan ilanı listede zaten varsa bildirimi daha önce gitmiştir.
 const sade = (x) => kucuk(x).replace(/^t\.c\.\s*/, '').replace(/\s+/g, ' ').trim();
-const ayni = (a, b) => { const [x, y] = [sade(a), sade(b)]; return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
+export const ayni = (a, b) => { const [x, y] = [sade(a), sade(b)]; return x.length > 2 && y.length > 2 && (x.includes(y) || y.includes(x)); };
 export function karsilastir(eski, akis, ilanlar, simdi = Date.now()) {
   const bilinen = new Set(eski.duyurular.map((d) => d.id));
   const ilk = akis.filter((d) => !bilinen.has(d.id)).map((d) => ({ ...d, goruldu: new Date(simdi).toISOString() }));
