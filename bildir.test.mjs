@@ -15,7 +15,7 @@ test('tek ilan', () => {
 });
 test('çok ilan tek bildirimde', () => {
   const m = mesajlar(L(), L(ilan('a'), ilan('b'), ilan('c'), ilan('d', { seviye: ['Lise'] })), T);
-  assert.equal(m[0].baslik, '4 yeni ilan var'); assert.match(m[0].govde, /ve 1 ilan daha$/); assert.equal(m[0].id, undefined);
+  assert.equal(m[0].baslik, '4 yeni ilan var'); assert.match(m[0].govde, /ve 1 ilan daha$/); assert.equal(m[0].id, undefined); assert.deepEqual(JSON.parse(govdeYap(m[0]).message.data.body), { sayfa: 'yeni' });
   assert.equal(m.find((x) => x.konu === 'ilan-lise').id, 'd');
 });
 test('olağan dışı sayı durdurulur', () => assert.throws(() => mesajlar(L(), L(...Array.from({ length: 21 }, (_, k) => ilan('x' + k))), T)));
@@ -49,5 +49,5 @@ test('beklenen, değişen ve sonuç', () => {
 });
 test('haftalık özet', () => {
   const h = haftalik(L(ilan('a', { eklenme: '2026-12-25' }), ilan('b', { eklenme: '2026-12-31', kadro: 5000 }), ilan('c', { eklenme: '2026-12-24' })), T);
-  assert.deepEqual(h[0], { konu: 'ilan-hepsi', baslik: 'Bu hafta 2 yeni ilan, 6.200 kadro', govde: 'En büyüğü Kurum b, 5.000 kişi. Sana uyanlara bak.' }); assert.equal(h.some((x) => x.konu === 'ilan-lise'), false);
+  assert.deepEqual(h[0], { konu: 'ilan-hepsi', sayfa: 'yeni', baslik: 'Bu hafta 2 yeni ilan, 6.200 kadro', govde: 'En büyüğü Kurum b, 5.000 kişi. Sana uyanlara bak.' }); assert.equal(h.some((x) => x.konu === 'ilan-lise'), false);
 });

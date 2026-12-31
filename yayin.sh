@@ -3,6 +3,6 @@
 set -e
 python3 kontrol.py
 mkdir -p yayin/rehber
-cp ilanlar.json takvim.json _headers yayin/
+cp ilanlar.json duyuru.json takvim.json _headers yayin/
 cp rehber/*.json yayin/rehber/
 cp gizlilik.html yayin/

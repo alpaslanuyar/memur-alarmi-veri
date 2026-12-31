@@ -23,7 +23,7 @@ export function mesajlar(eski, yeni, simdi = Date.now()) {
       return [{ konu, baslik: `Yeni ilan: ${i.kurum}`, govde: `${sayi(i.kadro)} kadro, ${i.unvan}. Başvuru ${gun(i.bas)} - ${gun(i.son)}.`, id: i.id }];
     }
     const ad = l.slice(0, 3).map((i) => `${i.kurum} (${sayi(i.kadro)})`).join(', ');
-    return [{ konu, baslik: `${l.length} yeni ilan var`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
+    return [{ konu, sayfa: 'yeni', baslik: `${l.length} yeni ilan var`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
   });
 }
 // Yarın başvurusu biten ilanlar. Herkes kendi öğrenim konusundan, tek bildirim alır.
@@ -36,7 +36,7 @@ export function sonGun(liste, simdi = Date.now()) {
     if (!l.length) return [];
     if (l.length === 1) return [{ konu, baslik: `Yarın son gün: ${l[0].kurum}`, govde: `${sayi(l[0].kadro)} kadro, ${l[0].unvan}. Başvurmadıysan geç kalma.`, id: l[0].id }];
     const ad = l.slice(0, 3).map((i) => `${i.kurum} (${sayi(i.kadro)})`).join(', ');
-    return [{ konu, baslik: `Yarın son gün: ${l.length} ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
+    return [{ konu, sayfa: 'son', baslik: `Yarın son gün: ${l.length} ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
   });
 }
 // Beklenen bir alımın ilanı çıkınca, takip edilen ilan değişince ve sonuç açıklanınca yalnızca bunu isteyen telefonlara gider.
@@ -67,7 +67,7 @@ export function haftalik(liste, simdi = Date.now()) {
   const ilk = gunNo(simdi - 6 * 86400000), hafta = liste.ilanlar.filter((i) => i.eklenme >= ilk && !i.iptal && new Date(i.son).getTime() > simdi).sort((a, b) => b.kadro - a.kadro);
   return Object.entries(KONU).flatMap(([konu, seviye]) => {
     const l = hafta.filter((i) => !seviye || i.seviye.includes(seviye));
-    return l.length < 2 ? [] : [{ konu, baslik: `Bu hafta ${l.length} yeni ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: `En büyüğü ${l[0].kurum}, ${sayi(l[0].kadro)} kişi. Sana uyanlara bak.` }];
+    return l.length < 2 ? [] : [{ konu, sayfa: 'yeni', baslik: `Bu hafta ${l.length} yeni ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: `En büyüğü ${l[0].kurum}, ${sayi(l[0].kadro)} kişi. Sana uyanlara bak.` }];
   });
 }
 // Elle yazılan bildirim. Her telefon tek "ilan-" konusuna abone olduğu için "herkes" bütün konulara birer kez gönderir.
@@ -81,11 +81,11 @@ export function kendi(kime, baslik, metin) {
   if (!l.every((k) => k in KONU)) throw new Error('Bilinmeyen kişi grubu. Bildirim gönderilmedi.');
   return l.map((konu) => ({ konu, baslik: b, govde: g }));
 }
-// Yalnızca "data" gönderilir: bildirimi uygulama gösterir, dokununca doğru ilan açılır.
+// Yalnızca "data" gönderilir: bildirimi uygulama gösterir. Dokununca id varsa o ilan, sayfa varsa o ekran açılır (1.2.0 ve sonrası).
 export const govdeYap = (m) => ({
   message: {
     topic: m.konu,
-    data: { title: m.baslik, message: m.govde, channelId: 'yeni-ilan', body: JSON.stringify(m.id ? { id: m.id } : {}) },
+    data: { title: m.baslik, message: m.govde, channelId: 'yeni-ilan', body: JSON.stringify(m.id ? { id: m.id } : m.sayfa ? { sayfa: m.sayfa } : {}) },
     android: { priority: 'HIGH', ttl: '86400s' },
   },
 });
