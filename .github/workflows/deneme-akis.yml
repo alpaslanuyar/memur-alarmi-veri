@@ -12,8 +12,4 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
-      - run: |
-          GOSTER=1 node iskur.mjs; python3 kontrol.py; echo "ikinci"; node iskur.mjs
-          echo "hepsi yeniymiş gibi"; echo '{"gorulen":{}}' > iskur.json
-          node -e "const f=require('fs'),v=JSON.parse(f.readFileSync('ilanlar.json'));v.ilanlar=v.ilanlar.filter(i=>i.tur!=='iskur');f.writeFileSync('ilanlar.json',JSON.stringify(v))"
-          GOSTER=1 node iskur.mjs; python3 kontrol.py
+      - run: node bak.mjs
