@@ -1,12 +1,11 @@
 # Yalnızca main dalındaki değişiklikte çalışır. Başkalarının gönderdiği öneriler (pull request) gizli anahtara ulaşamaz.
 name: Yeni ilan bildirimi
+run-name: ${{ inputs.ne || 'Yeni ilan bildirimi' }}
 on:
   push:
     branches: [main]
     paths: [ilanlar.json]
-  schedule:
-    - cron: '53 15 * * *' # her akşam 18.53 (Türkiye): yarın biten ilanlar, yoksa bir şey gitmez
-    - cron: '37 16 * * 0' # pazar 19.37 (Türkiye): haftanın özeti
+  # Akşamki "yarın son gün" ve pazar günkü haftalık özeti yedek.mjs başlatır (Cloudflare); GitHub'ın zamanlaması güvenilir çalışmadı.
   workflow_dispatch:
     inputs:
       ne:
@@ -39,7 +38,7 @@ jobs:
         env:
           FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
           ONCEKI: ${{ github.event.before }}
-          NE: ${{ github.event_name == 'schedule' && (github.event.schedule == '37 16 * * 0' && 'haftalik-ozet' || 'yarin-son-gun') || inputs.ne }}
+          NE: ${{ inputs.ne }}
           KIME: ${{ inputs.kime }}
           BASLIK: ${{ inputs.baslik }}
           METIN: ${{ inputs.metin }}
