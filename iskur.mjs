@@ -9,7 +9,9 @@ import { ayni, coz, gunNo, kucuk, kurumAdi, okunur } from './robot.mjs';
 const KOK = 'https://esube.iskur.gov.tr/Istihdam/', ARA = KOK + 'AcikIsIlanAra.aspx', GUN = 86400000;
 const EN_COK = 15; // Bir çalışmada eklenecek ilan; kalanı sonraki çalışmada eklenir.
 const ILLER = new Map(readFileSync(new URL('./kontrol.py', import.meta.url), 'utf8').match(/ILLER = set\("""([^"]+)/)[1].split(/\s+/).map((x) => [x.toLocaleUpperCase('tr-TR'), x]));
-const duz = (x) => coz(x.replace(/<(script|style)[\s\S]*?<\/\1>|<[^>]+>/g, ' '));
+const duz = (x) => coz(x.replace(/<(script|style)[\s\S]*?<\/\1>|<[^>]+>|&nbsp;?/g, ' '));
+// "Tren Makinisti(Demiryolu)" -> "Tren Makinisti (Demiryolu)"
+const meslekAdi = (x) => okunur(x).replace(/\)\s*\(/g, ', ').replace(/(\S)\(/g, '$1 (');
 const tekil = (l) => [...new Set(l)];
 
 // ---- Sayfaları okuma
@@ -42,14 +44,14 @@ export function ayrinti(html) {
   const metin = z.slice(g, n), k = metin.search(/yasal işlem yapma hakları saklıdır/), genel = k < 0 ? metin : metin.slice(0, k), ozel = k < 0 ? metin : metin.slice(k + 36), nitelik = z.slice(n, son < 0 ? n + 4000 : son);
   // Öğrenim ya düzey aralığı ya da bölüm listesi olarak yazılır.
   const bolum = [...html.matchAll(/id="([^"]*repeaterOgr[^"]*_ctl\d+_)ctl\w*OgrenimSeviyesiLabel"[^>]*>([^<]*)</g)].map(([, on, s]) => ({ s: duzey(s), ad: okunur(duz(html.match(new RegExp(`id="${on}ctl\\w*BolumAdiLabel"[^>]*>([^<]*)<`))?.[1] ?? '')) }));
-  const a = duzey(nitelik.match(/En Az Öğrenim Seviyesi : (.+?)(?= En Fazla|$)/)?.[1] ?? ''), b = duzey(nitelik.match(/En Fazla Öğrenim Seviyesi : (.+)$/)?.[1] ?? '');
+  const a = duzey(nitelik.match(/En Az Öğrenim Seviyesi : (.+?)(?= En Fazla|$)/)?.[1] ?? ''), ust_ = nitelik.match(/En Fazla Öğrenim Seviyesi :\s*([^×]*)/)?.[1].trim(), b = ust_ === '' ? 3 : duzey(ust_ ?? ''); // Üst sınır boşsa yoktur.
   const seviye = {};
-  if (bolum.length && bolum.every((x) => x.s !== undefined)) for (const x of bolum) (seviye[SEVIYE[x.s]] ??= []).push(x.ad);
+  if (bolum.length && bolum.every((x) => x.s !== undefined)) for (const x of bolum) (seviye[SEVIYE[x.s]] ??= []).push(/^fark ?etmez$/i.test(x.ad) ? '*' : x.ad);
   else if (a !== undefined && b !== undefined && a <= b) for (let i = a; i <= b; i++) seviye[SEVIYE[i]] = null;
   else return null;
   const o = kucuk(ozel), yas = o.match(/(\d{2})\s*[-–]\s*(\d{2})\s*yaş/), ust = o.match(/(\d{2}) yaş(?:ından gün|ını (?:doldurma|geçme|tamamlama|aşma|bitirme))\w*/), ek = [];
-  // Yönetmeliğe göre alım ya kurayla ya KPSS sırasıyla yapılır; hangisi olduğu ilanın genel hususlar başlığında yazar.
-  const kura = /kuraya tabi/.test(kucuk(genel).slice(0, 400)), sinav = /sınava tabi/.test(kucuk(genel).slice(0, 400));
+  // Alım ya kurayla ya KPSS sırasıyla yapılır; hangisi olduğu genel hususların başlığında yazar.
+  const baslik = kucuk(genel).slice(0, 250), kura = /doğrudan kuraya tabi/.test(baslik) ? 'KPSS yok, doğrudan noter kurasıyla alınır' : /kura ve kurum sınavına tabi/.test(baslik) ? 'KPSS yok, noter kurası ve kurumun sınavıyla alınır' : '', sinav = /\) sınava tabi/.test(baslik);
   if (yas) ek.push(`İlanda ${yas[1]}-${yas[2]} yaş şartı var`); else if (ust && ust[1] !== '18') ek.push(`İlanda üst yaş sınırı var: ${ust[1]}`);
   const yil = nitelik.match(/Meslek Deneyim .*? (\d{1,2}) Yıl/)?.[1]; if (yil && yil !== '0') ek.push(`En az ${yil} yıl deneyim`);
   const arac = o.match(/\b([a-e]\d?e?) sınıfı (?:sürücü|ehliyet)/)?.[1], aracVar = /sürücü belge|sınıfı (?:sürücü|ehliyet)|ehliyeti olan/.test(o);
@@ -71,16 +73,16 @@ export const grupla = (l) => Object.values(l.reduce((g, x) => { const a = [x.kur
 const topla = (l, k) => Object.entries(l.reduce((t, x) => { t[k(x)] = (t[k(x)] ?? 0) + x.kadro; return t; }, {})).sort((a, b) => b[1] - a[1]);
 const KPSS = { Lise: 'P94', 'Önlisans': 'P93', Lisans: 'P3' };
 export function ilanYap(l, simdi, eski) { // l: aynı ilanın kayıtları, her birinde d: ayrıntı
-  const [x] = l, ist = new Date(simdi).toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' }), kurum = kurumAdi(x.kurum), meslek = tekil(l.map((y) => okunur(y.meslek))), ozel = OZEL[x.ozel];
+  const [x] = l, ist = new Date(simdi).toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' }), kurum = kurumAdi(x.kurum), meslek = tekil(l.map((y) => meslekAdi(y.meslek))), ozel = OZEL[x.ozel];
   const seviye = SEVIYE.filter((s) => l.some((y) => s in y.d.seviye)), kpssli = l.some((y) => y.d.sinav), kura = l.every((y) => y.d.kura), iller = tekil(l.map((y) => y.il).filter(Boolean));
   const statu = kucuk(x.sure).startsWith('geçici') ? 'Geçici işçi' : 'Sürekli işçi', gunYazi = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(x.son));
   const alan = tekil(l.map((y) => kucuk(y.alan))), oturma = alan.length === 1 && { 'ülke': 'Ülke geneli başvuru', il: 'İl geneli başvuru, o ilde oturuyor olman gerekir', 'ilçe': 'İlçe geneli başvuru, o ilçede oturuyor olman gerekir' }[alan[0]];
   const ortak = l[0].d.ek.filter((e) => l.every((y) => y.d.ek.includes(e)));
   const grup = [], gor = {};
   for (const y of l) for (const s of SEVIYE.filter((k) => k in y.d.seviye)) {
-    const g = { seviye: s, min: 0, ...(y.d.seviye[s]?.every(Boolean) ? { bolum: tekil(y.d.seviye[s]) } : y.d.acikBolum ? { bolum: ['*'] } : {}), ...(y.d.cinsiyet ? { cinsiyet: y.d.cinsiyet } : {}), ...(y.d.ehliyetsiz ? { ehliyet: [] } : {}), ...(y.d.ek.length || ozel ? { ek: [...(ozel ? [`Yalnız ${ozel} adaylar için`] : []), ...y.d.ek] } : {}) };
-    const a = JSON.stringify([okunur(y.meslek), g]); if (gor[a]) continue; gor[a] = 1;
-    grup.push(meslek.length > 1 ? { seviye: g.seviye, min: 0, ad: okunur(y.meslek), ...g } : g);
+    const g = { seviye: s, min: 0, ...(y.d.seviye[s]?.every(Boolean) ? { bolum: y.d.seviye[s].includes('*') ? ['*'] : tekil(y.d.seviye[s]).sort((a, b) => a.localeCompare(b, 'tr')) } : y.d.acikBolum ? { bolum: ['*'] } : {}), ...(y.d.cinsiyet ? { cinsiyet: y.d.cinsiyet } : {}), ...(y.d.ehliyetsiz ? { ehliyet: [] } : {}), ...(y.d.ek.length || ozel ? { ek: [...(ozel ? [`Yalnız ${ozel} adaylar için`] : []), ...y.d.ek] } : {}) };
+    const a = JSON.stringify([meslekAdi(y.meslek), g]); if (gor[a]) continue; gor[a] = 1;
+    grup.push(meslek.length > 1 ? { seviye: g.seviye, min: 0, ad: meslekAdi(y.meslek), ...g } : g);
   }
   return {
     id: eski?.id ?? `iskur-${slug(kurum)}-${x.son.replaceAll('-', '')}${ozel ? '-' + slug(ozel) : ''}${statu === 'Geçici işçi' ? '-gecici' : ''}`,
@@ -89,8 +91,8 @@ export function ilanYap(l, simdi, eski) { // l: aynı ilanın kayıtları, her b
     kadro: l.reduce((t, y) => t + y.kadro, 0), statu, seviye,
     kpss: kpssli ? seviye.map((s) => KPSS[s]).filter(Boolean).join(', ') || 'ilanda yazıyor' : kura ? 'istenmiyor' : 'ilanda yazıyor', min: 0,
     bas: eski?.bas ?? `${ist.slice(0, 10)}T00:00:00+03:00`, son: `${x.son}T23:59:00+03:00`,
-    dagilim: meslek.length > 1 ? topla(l, (y) => okunur(y.meslek)) : iller.length > 1 && l.every((y) => y.il) ? topla(l, (y) => y.il) : [[meslek[0], l.reduce((t, y) => t + y.kadro, 0)]],
-    sart: [kpssli ? 'KPSS sırasına göre alınır, puan türünü İŞKUR ilanından kontrol et' : kura ? 'KPSS yok, noter kurasıyla alınır' : 'KPSS isteniyor mu, İŞKUR ilanından kontrol et', oturma || 'Nerede oturanların başvurabildiğini İŞKUR ilanından kontrol et', ...(ozel ? [`Yalnızca ${ozel} adaylar başvurabilir`] : []), ...ortak, 'Aynı kurumun aynı tarihli ilanlarından yalnızca birine başvurulur', 'Şartların tamamını ve son günün saatini İŞKUR ilanından oku'],
+    dagilim: meslek.length > 1 ? topla(l, (y) => meslekAdi(y.meslek)) : iller.length > 1 && l.every((y) => y.il) ? topla(l, (y) => y.il) : [[meslek[0], l.reduce((t, y) => t + y.kadro, 0)]],
+    sart: [kpssli ? 'KPSS sırasına göre alınır, puan türünü İŞKUR ilanından kontrol et' : kura ? l[0].d.kura : 'KPSS isteniyor mu, İŞKUR ilanından kontrol et', oturma || 'Nerede oturanların başvurabildiğini İŞKUR ilanından kontrol et', ...(ozel ? [`Yalnızca ${ozel} adaylar başvurabilir`] : []), ...ortak, 'Aynı kurumun aynı tarihli ilanlarından yalnızca birine başvurulur', 'Şartların tamamını ve son günün saatini İŞKUR ilanından oku'],
     adim: ["İŞKUR e-Şube'ye e-Devlet ile gir veya en yakın İŞKUR müdürlüğüne git", "Açık İş İlanları'nda işyeri türünü Kamu seç, ilanı bul", `${gunYazi} dolmadan başvuruyu tamamla`],
     basvuru: ARA, kaynak: l.length === 1 && x.uid ? `${KOK}AcikIsIlanDetay.aspx?uiID=${x.uid}` : ARA, kaynakAd: 'İŞKUR',
     ...(iller.length && l.every((y) => y.il) ? { iller } : {}), grup,

@@ -22,7 +22,7 @@ export const coz = (x) => x.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
 const KISALTMA = new Set(['TCDD', 'DHMİ', 'TİKA', 'SPK', 'BDDK', 'TRT', 'TÜBİTAK', 'TÜİK', 'TSE', 'PTT', 'MTA', 'TKİ', 'TTK', 'TPAO', 'BOTAŞ', 'TEİAŞ', 'TEDAŞ', 'EÜAŞ', 'TMO', 'ÖSYM', 'YÖK', 'SGK', 'KGM', 'DSİ', 'MSB', 'AFAD', 'KOSGEB', 'RTÜK', 'EPDK', 'BTK', 'TMSF', 'KVKK', 'A.Ş.', 'T.C.', 'ARFF']);
 // Listede kısa adıyla duran kurumlar. Hem bildirim kısa olur hem listedeki ilanla eşleşir.
 const KISA = [[/devlet demiryolları taşımacılık|tcdd taşımacılık/, 'TCDD Taşımacılık'], [/devlet demiryolları/, 'TCDD'], [/devlet hava meydanları/, 'DHMİ'], [/türkiye şeker fabrikaları/, 'Türkşeker'], [/türk işbirliği ve koordinasyon/, 'TİKA'], [/yükseköğretim kurulu/, 'YÖK'], [/sermaye piyasası kurulu/, 'SPK']];
-export const kurumAdi = (x) => KISA.find(([k]) => k.test(kucuk(x)))?.[1] ?? okunur(x.replace(/GENELMÜDÜR/, 'GENEL MÜDÜR')).replace(/ Rektörlüğü$/, '');
+export const kurumAdi = (x) => KISA.find(([k]) => k.test(kucuk(x)))?.[1] ?? okunur(x.replace(/GENELMÜDÜR/, 'GENEL MÜDÜR')).replace(/ Rektörlüğü$/, '').replace(/ Belediye Başkanlığı$/, ' Belediyesi');
 export const okunur = (x) => (x !== x.toLocaleUpperCase('tr-TR') ? x : x.split(' ').map((s) => {
   if (KISALTMA.has(s.replace(/[(),]/g, ''))) return s;
   const k = kucuk(s);
