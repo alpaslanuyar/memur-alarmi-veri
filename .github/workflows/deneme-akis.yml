@@ -1,4 +1,4 @@
-# Geçici deneme: yayındaki adres açılıyor mu. Yalnızca okur.
+# Geçici deneme: resmî sayfalar GitHub sunucusundan açılıyor mu. Her adrese bir kez bakar, hiçbir şey yazmaz.
 name: Akış denemesi
 on:
   push:
@@ -7,9 +7,10 @@ permissions: {}
 jobs:
   dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - run: |
-          for u in ilanlar.json takvim.json gizlilik yok-boyle-dosya; do
-            curl -sS -m 20 -o o -w "SONUC $u %{http_code} %{content_type} %{size_download}\n" "https://memur-alarmi-veri.alpaslanuyar.workers.dev/$u"; echo "SONUC $(head -c 60 o | tr '\n' ' ')"
+          for u in https://www.iskur.gov.tr/ https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx https://kamuilan.sbb.gov.tr/; do
+            curl -sSL -m 25 -o o -w "SONUC $u %{http_code} %{content_type} %{size_download} %{url_effective}\n" "$u" 2>&1 || echo "SONUC $u baglanamadi"
+            echo "SONUC baslik: $(grep -oi '<title>[^<]*' o | head -1)"; rm -f o
           done
