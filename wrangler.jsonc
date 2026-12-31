@@ -1,7 +1,9 @@
 {
-  // Yalnızca yayin/ klasöründeki dosyaları dağıtır, çalışan kod yoktur.
+  // yayin/ klasöründeki listeleri dağıtır. yedek.mjs yalnızca zamanlayıcıdır: GitHub robotu geç kalırsa uyandırır.
   "name": "memur-alarmi-veri",
+  "main": "yedek.mjs",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./yayin" }
+  "assets": { "directory": "./yayin" },
+  "triggers": { "crons": ["8,18,28,38,48,58 4-20 * * *"] } // 07.00-24.00, Türkiye
 }
