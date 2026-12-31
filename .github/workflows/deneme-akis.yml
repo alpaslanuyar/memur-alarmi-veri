@@ -1,4 +1,4 @@
-# Geçici deneme: İŞKUR'un herkese açık sayfalarının yapısına bakar, hiçbir şey yazmaz.
+# Geçici deneme: İŞKUR'un herkese açık kamu ilanlarının yapısına bakar, hiçbir şey yazmaz.
 name: Akış denemesi
 on:
   push:
@@ -7,43 +7,37 @@ permissions: {}
 jobs:
   dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
       - run: |
           cat > /tmp/a.py <<'P'
-          import re,urllib.request,html
-          def al(u):
-              try:
-                  r=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0 (memur-alarmi deneme)'}),timeout=30); return r.status,r.read().decode('utf-8','replace')
-              except Exception as e: return str(e),''
-          import http.cookiejar,urllib.parse
-          op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); op.addheaders=[('User-Agent','Mozilla/5.0 (memur-alarmi deneme)')]
+          import re,html,time,json,http.cookiejar,urllib.parse,urllib.request
+          op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); op.addheaders=[('User-Agent','memur-alarmi-robot (+https://github.com/alpaslanuyar/memur-alarmi-veri)')]
           duz=lambda x: re.sub(r'\s+',' ',html.unescape(re.sub(r'<(script|style)[\s\S]*?</\1>|<[^>]+>',' ',x))).strip()
-          for u in ('https://www.iskur.gov.tr/ilanlar/kurumdisi-kamu-isci-alim-ilanlari/','https://www.iskur.gov.tr/ilanlar/kamu-memur-alim-ilanlari/'):
-              s,t=al(u); l=[(h,duz(a)) for h,a in re.findall(r'<a[^>]+href="(/ilanlar/k[^"]+/[^"]+/)"[^>]*>([\s\S]*?)</a>',t)]
-              print('S',u,s,len(t),len(l))
-              for h,a in l[:25]: print('L',h[:150],'|',a[:140])
-              d=duz(t); m=[x.start() for x in re.finditer('Kurum ?[Dd]ışı Kamu|Kamu Memur Al',d)]; print('T',len(d),d[-3800:-1200]); print('T2',[(h[:130],duz(a)[:90]) for h,a in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>',t) if re.search('belediye|üniversite|başkanl|müdürl|işçi al|memur al',duz(a).lower())][:40]); print('T3',re.findall(r'(?:url|fetch|src|ajax|api)[^\n]{0,20}["\'](/[^"\']*(?:ilan|api|umbraco)[^"\']*)',t)[:10])
-              if l:
-                  s,t=al('https://www.iskur.gov.tr'+l[0][0]); d=duz(t); j=d.find(l[0][1][-40:]); print('D',s,len(d),d[len(d)//3:len(d)//3+1500])
           U='https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx'
-          t=op.open(U,timeout=40).read().decode('utf-8','replace')
-          print('S dugmeler',re.findall(r'<(?:a|input|button)[^>]*(?:Ara|ara)[^>]*>',t)[:8])
-          f={}
-          for x in re.findall(r'<input[^>]+>',t):
-              n=re.search(r'name="([^"]+)"',x); y=(re.search(r'type="([^"]+)"',x) or ['',''])[1]; v=re.search(r'value="([^"]*)"',x)
-              if n and y in('hidden','text'): f[html.unescape(n[1])]=html.unescape(v[1]) if v else ''
+          def al(u,d=None): time.sleep(1); return op.open(urllib.request.Request(u,data=urllib.parse.urlencode(d).encode() if d else None),timeout=60).read().decode('utf-8','replace')
+          def form(t):
+              f={}
+              for x in re.findall(r'<input[^>]+>',t):
+                  n=re.search(r'name="([^"]+)"',x); y=(re.search(r'type="([^"]+)"',x) or ['',''])[1]; v=re.search(r'value="([^"]*)"',x)
+                  if n and y in('hidden','text'): f[html.unescape(n[1])]=html.unescape(v[1]) if v else ''
+              for n,ic in re.findall(r'<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)</select>',t):
+                  o=re.search(r'<option[^>]*selected[^>]*value="([^"]*)"',ic) or re.search(r'<option[^>]*value="([^"]*)"',ic); f[html.unescape(n)]=o[1] if o else ''
+              return f
+          t=al(U); f=form(t); f['ctl04$IsyeriTuruRadios']='kamuRadio'; f['__EVENTTARGET']='ctl04$ctlAcikIsPageCommand$CommandItem_Search'
+          t=al(U,f)
+          i=t.find('Toplam Kay'); print('P0',re.sub(r'\s+',' ',t[i-2500:i+300]))
           for n,ic in re.findall(r'<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)</select>',t):
-              o=re.search(r'<option[^>]*selected[^>]*value="([^"]*)"',ic) or re.search(r'<option[^>]*value="([^"]*)"',ic); f[html.unescape(n)]=o[1] if o else ''
-          print('S postback',sorted(set(re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t)))[:12])
-          f['ctl04$IsyeriTuruRadios']='kamuRadio'
-          _x=[a or b or c for a,b,c in re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t) if re.search('ara',(a or b or c).lower())]
-          hedef=['ctl04$ctlAcikIsPageCommand$CommandItem_Search']
-          if hedef:
-              f['__EVENTTARGET']=hedef[0]
-              r=op.open(urllib.request.Request(U,data=urllib.parse.urlencode(f).encode()),timeout=60); t2=r.read().decode('utf-8','replace'); d=duz(t2)
-              print('S sonuc',r.status,r.geturl(),len(t2),len(re.findall('AcikIsIlanDetay',t2)))
-              i=t2.find('AcikIsIlanDetay'); print('H',re.sub(r'\s+',' ',t2[max(0,i-1200):i+1500])); print('R',d[d.find('Ara Temizle'):][:2500]); print('S sayfalar',re.findall(r'Page\$\w+',t2)[:15])
-              m=re.search(r'[^.]{0,80}kay[ıi]t[^.]{0,80}',d); print('S kayit',m and m[0])
+              if 'Ogrenim' in n or 'Kisisel' in n or 'Page' in n or 'Grid' in n: print('P1',n,[(a,duz(b)) for a,b in re.findall(r'<option[^>]*value="([^"]*)"[^>]*>([^<]*)',ic)][:20])
+          l=[]
+          for tr in re.split(r'<tr style="background-color',t)[1:]:
+              g=lambda k:(lambda m: duz(m[1]) if m else None)(re.search(r'id="[^"]*'+k+r'"[^>]*>([\s\S]*?)</span>',tr))
+              m=re.search(r'uiID=([^&]+)&#39;',tr); a=re.search(r'font-weight:bold;">([\s\S]*?)</a>',tr)
+              l.append((m and m[1],a and duz(a[1]),g('ctlIsverenDL'),duz(tr)[-260:],re.findall(r'src="\.\./Images/([^"]+)"',tr)))
+          print('N',len(l))
+          for x in l[:3]: print('X',x)
+          print('SPAN',sorted({re.sub(r'ctl\d+_','',s) for s in re.findall(r'<span id="ctl04_ctlGridAcikIslerListeDetail_ctl0?2_([^"]+)"',t)}))
+          for x in (l[0],l[1],l[-1]):
+              d=al('https://esube.iskur.gov.tr/Istihdam/AcikIsIlanDetay.aspx?uiID='+x[0]); print('D',len(d),duz(d)[:3500]); print('DS',[(a,duz(b)[:200]) for a,b in re.findall(r'<(?:span|td|div)[^>]*id="([^"]+)"[^>]*>([^<]{2,400})<',d)][:60])
           P
           python3 /tmp/a.py
