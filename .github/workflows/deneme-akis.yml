@@ -23,7 +23,7 @@ jobs:
               s,t=al(u); l=[(h,duz(a)) for h,a in re.findall(r'<a[^>]+href="(/ilanlar/k[^"]+/[^"]+/)"[^>]*>([\s\S]*?)</a>',t)]
               print('S',u,s,len(t),len(l))
               for h,a in l[:25]: print('L',h[:150],'|',a[:140])
-              i=t.find('ilanlari/',t.find('</header')); d=duz(t); k=d.find('Ana Sayfa'); print('T',d[max(0,len(d)//2-600):len(d)//2+600])
+              d=duz(t); m=[x.start() for x in re.finditer('Kurum ?[Dd]ışı Kamu|Kamu Memur Al',d)]; print('T',len(d),d[-3800:-1200]); print('T2',[(h[:130],duz(a)[:90]) for h,a in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)</a>',t) if re.search('belediye|üniversite|başkanl|müdürl|işçi al|memur al',duz(a).lower())][:40]); print('T3',re.findall(r'(?:url|fetch|src|ajax|api)[^\n]{0,20}["\'](/[^"\']*(?:ilan|api|umbraco)[^"\']*)',t)[:10])
               if l:
                   s,t=al('https://www.iskur.gov.tr'+l[0][0]); d=duz(t); j=d.find(l[0][1][-40:]); print('D',s,len(d),d[len(d)//3:len(d)//3+1500])
           U='https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx'
@@ -37,13 +37,13 @@ jobs:
               o=re.search(r'<option[^>]*selected[^>]*value="([^"]*)"',ic) or re.search(r'<option[^>]*value="([^"]*)"',ic); f[html.unescape(n)]=o[1] if o else ''
           print('S postback',sorted(set(re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t)))[:12])
           f['ctl04$IsyeriTuruRadios']='kamuRadio'
-          hedef=[a or b or c for a,b,c in re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t) if re.search('ara',(a or b or c).lower())]
-          print('S hedef',hedef[:5])
+          _x=[a or b or c for a,b,c in re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t) if re.search('ara',(a or b or c).lower())]
+          hedef=['ctl04$ctlAcikIsPageCommand$CommandItem_Search']
           if hedef:
               f['__EVENTTARGET']=hedef[0]
               r=op.open(urllib.request.Request(U,data=urllib.parse.urlencode(f).encode()),timeout=60); t2=r.read().decode('utf-8','replace'); d=duz(t2)
               print('S sonuc',r.status,r.geturl(),len(t2),len(re.findall('AcikIsIlanDetay',t2)))
-              for tr in re.findall(r'<tr[^>]*>([\s\S]*?)</tr>',t2)[:14]: print('R',duz(tr)[:260])
+              i=t2.find('AcikIsIlanDetay'); print('H',re.sub(r'\s+',' ',t2[max(0,i-1200):i+1500])); print('R',d[d.find('Ara Temizle'):][:2500]); print('S sayfalar',re.findall(r'Page\$\w+',t2)[:15])
               m=re.search(r'[^.]{0,80}kay[ıi]t[^.]{0,80}',d); print('S kayit',m and m[0])
           P
           python3 /tmp/a.py
