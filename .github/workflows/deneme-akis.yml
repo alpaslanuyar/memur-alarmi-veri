@@ -1,53 +1,19 @@
-# Geçici deneme: İŞKUR'un herkese açık kamu ilanlarının yapısına bakar, hiçbir şey yazmaz.
+# Geçici deneme: İŞKUR robotunun kuru çalışması. Kaydetmez, bildirim göndermez.
 name: Akış denemesi
 on:
   push:
     branches: [deneme-akis]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   dene:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 14
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
       - run: |
-          cat > /tmp/a.py <<'P'
-          import re,html,time,json,http.cookiejar,urllib.parse,urllib.request
-          op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); op.addheaders=[('User-Agent','memur-alarmi-robot (+https://github.com/alpaslanuyar/memur-alarmi-veri)')]
-          duz=lambda x: re.sub(r'\s+',' ',html.unescape(re.sub(r'<(script|style)[\s\S]*?</\1>|<[^>]+>',' ',x))).strip()
-          U='https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx'
-          def al(u,d=None): time.sleep(1); return op.open(urllib.request.Request(u,data=urllib.parse.urlencode(d).encode() if d else None),timeout=60).read().decode('utf-8','replace')
-          def form(t):
-              f={}
-              for x in re.findall(r'<input[^>]+>',t):
-                  n=re.search(r'name="([^"]+)"',x); y=(re.search(r'type="([^"]+)"',x) or ['',''])[1]; v=re.search(r'value="([^"]*)"',x)
-                  if n and y in('hidden','text'): f[html.unescape(n[1])]=html.unescape(v[1]) if v else ''
-              for n,ic in re.findall(r'<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)</select>',t):
-                  o=re.search(r'<option[^>]*selected[^>]*value="([^"]*)"',ic) or re.search(r'<option[^>]*value="([^"]*)"',ic); f[html.unescape(n)]=o[1] if o else ''
-              return f
-          t=al(U); f=form(t); f['ctl04$IsyeriTuruRadios']='kamuRadio'; f['__EVENTTARGET']='ctl04$ctlAcikIsPageCommand$CommandItem_Search'
-          t=al(U,f)
-
-          def satir(t):
-              l=[]
-              for tr in re.split(r'PopupJobDetails\(',t)[1:]:
-                  g=lambda k:(lambda m: duz(m[1]) if m else None)(re.search(r'id="[^"]*'+k+r'"[^>]*>([\s\S]*?)</span>',tr))
-                  m=re.match(r'&#39;/Istihdam/AcikIsIlanDetay\.aspx\?uiID=([^&]+)&#39;',tr); a=re.search(r'>([\s\S]*?)</a>',tr); ad=duz(a[1])
-                  if re.fullmatch(r'\d{11}',ad): l[-1]+=[ad,g('ctlSonBasvuruTarihi')]
-                  else: l.append([m[1],ad,g('ctlIsverenDL'),g('ctlIsverenTurDL'),g('ctlCalismaPeriyotDL'),g('ctlCalismaSekliDL'),g('Label9'),g('ctlCalismaYeriDL'),re.findall(r'Images/(\w+)\.gif',tr)])
-              return l
-          H=[]; n=1
-          while True:
-              s=satir(t); H+=s; m=re.search(r'/\s*(\d+)\s*<a id="ctl04_ctlDataPagerDetay_btnChange',t); print('S sayfa',n,m and m[1],len(s))
-              if not s or n>=int(m[1]): break
-              f=form(t); f['ctl04$IsyeriTuruRadios']='kamuRadio'; f['__EVENTTARGET']='ctl04$ctlDataPagerDetay$btnNext'; t=al(U,f); n+=1
-          print('S toplam',len(H),len({x[9] for x in H}))
-          import collections
-          for k,v in collections.Counter((x[2],x[4],x[5],x[10]) for x in H).items(): print('K',v,k)
-          gor=set()
-          for x in H:
-              if (x[2],tuple(x[8])) in gor: continue
-              gor.add((x[2],tuple(x[8])))
-              d=al('https://esube.iskur.gov.tr/Istihdam/AcikIsIlanDetay.aspx?uiID='+x[0]); z=duz(d); j=z.find('Gerçeğe aykırı belge'); e=z.find('Şikayet',j+100)
-              print('X',x); print('D',z[j:][:2600])
-          P
-          python3 /tmp/a.py
+          GOSTER=1 node iskur.mjs; python3 kontrol.py; echo "ikinci"; node iskur.mjs
+          echo "hepsi yeniymiş gibi"; echo '{"gorulen":{}}' > iskur.json
+          node -e "const f=require('fs'),v=JSON.parse(f.readFileSync('ilanlar.json'));v.ilanlar=v.ilanlar.filter(i=>i.tur!=='iskur');f.writeFileSync('ilanlar.json',JSON.stringify(v))"
+          GOSTER=1 node iskur.mjs; python3 kontrol.py

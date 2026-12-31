@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alimMi, duyuruMesajlari, karsilastir, oku, okunur } from './robot.mjs';
+import { alimMi, duyuruMesajlari, karsilastir, kurumAdi, oku, okunur } from './robot.mjs';
 const T = new Date('2026-12-31T11:00:00+03:00').getTime();
 const id = (n) => `${String(n).padStart(8, '0')}-1111-2222-3333-444444444444`;
 const oge = (n, baslik, tur, bas, link = `https://kariyerkapisi.gov.tr/IlanDetay?i=${id(n)}`) => `<item><guid isPermaLink="true">${link}</guid><link>${link}</link><category>${tur}</category><title>${baslik}</title><pubDate>${bas}</pubDate></item>`;
 const D = (n, o = {}) => ({ id: id(n), kurum: 'İnönü Üniversitesi', ad: 'Sözleşmeli Personel Alımı', tur: 'Sözleşmeli Personel İlanları', bas: '2027-01-03T21:01:00.000Z', ...o });
 test('akış okunur, başka siteye giden link alınmaz', () => {
-  const l = oku(`<rss><channel>${oge(1, 'İNÖNÜ ÜNİVERSİTESİ - 5 Sözleşmeli Personel &amp; Büro', 'Sözleşmeli Personel İlanları', 'Mon, 04 Jan 2027 00:01:00 +0300')}${oge(2, 'X - Y', 'B', 'Mon, 04 Jan 2027 00:01:00 +0300', 'https://kotu.example/IlanDetay?i=' + id(2))}${oge(1, 'tekrar - a', 'B', 'Mon, 04 Jan 2027 00:01:00 +0300')}${oge(3, 'X - Y', 'B', 'bozuk')}</channel></rss>`);
+  const l = oku(`<rss><channel>${oge(1, 'İNÖNÜ ÜNİVERSİTESİ REKTÖRLÜĞÜ - 5 Sözleşmeli Personel &amp; Büro', 'Sözleşmeli Personel İlanları', 'Mon, 04 Jan 2027 00:01:00 +0300')}${oge(2, 'X - Y', 'B', 'Mon, 04 Jan 2027 00:01:00 +0300', 'https://kotu.example/IlanDetay?i=' + id(2))}${oge(1, 'tekrar - a', 'B', 'Mon, 04 Jan 2027 00:01:00 +0300')}${oge(3, 'X - Y', 'B', 'bozuk')}</channel></rss>`);
   assert.deepEqual(l, [D(1, { ad: '5 Sözleşmeli Personel & Büro' })]);
   assert.deepEqual(oku('<html>bakım</html>'), []);
 });
 test('kurum adı', () => {
   assert.equal(okunur('TÜRK PATENT VE MARKA KURUMU'), 'Türk Patent ve Marka Kurumu');
   assert.equal(okunur('TCDD Taşımacılık'), 'TCDD Taşımacılık'); assert.equal(okunur('IĞDIR ÜNİVERSİTESİ (TCDD)'), 'Iğdır Üniversitesi (TCDD)');
+  assert.equal(kurumAdi('TÜRKİYE CUMHURİYETİ DEVLET DEMİRYOLLARI TAŞIMACILIK ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ'), 'TCDD Taşımacılık'); assert.equal(okunur('BAKANLIĞI-HAZİNE (657 S.K. 4/B)'), 'Bakanlığı-Hazine (657 S.K. 4/B)');
 });
 test('alım olmayanlar', () => {
   assert.ok(alimMi(D(1))); assert.ok(alimMi(D(1, { ad: 'Stajyer HTK Alım İlanı' })));
@@ -33,7 +34,7 @@ test('olağan dışı sayı bildirilmez, eski kayıt düşer', () => {
 });
 test('mesajlar', () => {
   assert.deepEqual(duyuruMesajlari([D(1)], T), [{ konu: 'ilan-hepsi', baslik: 'Yeni duyuruldu: İnönü Üniversitesi', govde: 'Sözleşmeli Personel Alımı. Başvuru 4 Ocak günü başlıyor.' }]);
-  const m = duyuruMesajlari([D(1), D(2), D(3), D(4, { tur: 'A Grubu Memur (Kariyer Meslek)', bas: '2026-12-30T06:00:00Z' })], T);
-  assert.equal(m[0].baslik, '4 yeni alım duyuruldu'); assert.match(m[0].govde, /ve 1 ilan daha$/);
+  const m = duyuruMesajlari([D(1), D(2, { kurum: 'B' }), D(3, { kurum: 'C' }), D(5, { kurum: 'Ç' }), D(4, { tur: 'A Grubu Memur (Kariyer Meslek)', bas: '2026-12-30T06:00:00Z' })], T);
+  assert.equal(m[0].baslik, '5 yeni alım duyuruldu'); assert.match(m[0].govde, /ve 1 kurum daha$/);
   assert.deepEqual([m[1].konu, m[1].govde], ['ilan-lisans', 'Sözleşmeli Personel Alımı. Başvuru başladı.']); assert.deepEqual(duyuruMesajlari([], T), []);
 });
