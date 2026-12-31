@@ -15,6 +15,13 @@ def resmi(u):
 def kaynak_uygun(u):
     return resmi(u) or (urlsplit(u).scheme == "https" and urlsplit(u).netloc in HABER)
 ILLER = set("""Adana Adıyaman Afyonkarahisar Ağrı Aksaray Amasya Ankara Antalya Ardahan Artvin Aydın Balıkesir Bartın Batman Bayburt Bilecik Bingöl Bitlis Bolu Burdur Bursa Çanakkale Çankırı Çorum Denizli Diyarbakır Düzce Edirne Elazığ Erzincan Erzurum Eskişehir Gaziantep Giresun Gümüşhane Hakkari Hatay Iğdır Isparta İstanbul İzmir Kahramanmaraş Karabük Karaman Kars Kastamonu Kayseri Kilis Kırıkkale Kırklareli Kırşehir Kocaeli Konya Kütahya Malatya Manisa Mardin Mersin Muğla Muş Nevşehir Niğde Ordu Osmaniye Rize Sakarya Samsun Şanlıurfa Siirt Sinop Şırnak Sivas Tekirdağ Tokat Trabzon Tunceli Uşak Van Yalova Yozgat Zonguldak""".split())
+# beden: {"boy": cm ya da {"Erkek": cm, "Kadın": cm}, "fark": [eksi kg, artı kg] ya da "vki": [en az, en çok]}. Kilo kuralı bilinmiyorsa ikisi de yazılmaz.
+def beden_uygun(b):
+    boy = b["boy"].values() if isinstance(b["boy"], dict) else [b["boy"]]
+    aralik = lambda x, a, c: len(x) == 2 and a <= x[0] < x[1] <= c
+    return (set(b) <= {"boy", "fark", "vki"} and not {"fark", "vki"} <= set(b) and boy and all(140 <= x <= 200 for x in boy)
+        and (not isinstance(b["boy"], dict) or set(b["boy"]) <= {"Erkek", "Kadın"})
+        and aralik(b.get("fark", [-10, 10]), -30, 30) and aralik(b.get("vki", [18, 27]), 15, 35))
 v = json.load(open("ilanlar.json", encoding="utf-8"))
 datetime.fromisoformat(v["guncelleme"])
 idler = set()
@@ -40,13 +47,31 @@ for i in v["ilanlar"]:
     if "grup" in i:
         assert {g["seviye"] for g in i["grup"]} == set(i["seviye"]), f"{ad}: grup öğrenim düzeyleri seviye alanıyla aynı değil"
     for g in i.get("grup", []):
-        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "guvenlik", "sertifika", "ek"}, f"{ad}: grupta bilinmeyen alan"
+        assert set(g) <= {"seviye", "min", "ad", "bolum", "cinsiyet", "dogum", "ehliyet", "guvenlik", "sertifika", "ek", "beden"}, f"{ad}: grupta bilinmeyen alan"
+        assert "beden" not in g or beden_uygun(g["beden"]), f"{ad}: boy ve kilo kuralı hatalı"
         assert g["min"] >= 0 and g.get("bolum", ["*"]) and g.get("cinsiyet", "Erkek") in ("Erkek", "Kadın"), f"{ad}: grup hatalı"
         assert set(g.get("ehliyet", [])) <= {"A1", "A2", "A", "B", "BE", "C1", "C", "CE", "D1", "D", "DE", "G"}, f"{ad}: ehliyet hatalı"
         assert "sertifika" not in g or (g["sertifika"] and all(isinstance(x, str) and 3 <= len(x) <= 60 for x in g["sertifika"])), f"{ad}: sertifika hatalı"
         assert "guvenlik" not in g or (g["guvenlik"] and set(g["guvenlik"]) <= {"Silahlı", "Silahsız"}), f"{ad}: güvenlik kartı hatalı"
         d = g.get("dogum", [None, None])
         assert len(d) == 2 and [date.fromisoformat(x) for x in d if x] is not None, f"{ad}: doğum tarihi hatalı"
+# İsteğe bağlı: sinav (sınav günü), iptal, taban (geçen merkezi yerleştirmenin resmi en düşük puanları).
+for i in v["ilanlar"]:
+    assert re.fullmatch(r"[a-zA-Z0-9-]{3,100}", i["id"]), f'{i["id"]}: id yalnızca harf, rakam ve tire olabilir'
+    assert "sinav" not in i or date.fromisoformat(i["sinav"]), f'{i["id"]}: sınav günü hatalı'
+    assert i.get("iptal", True) is True, f'{i["id"]}: iptal yalnızca true olabilir'
+    if "taban" in i:
+        t = i["taban"]
+        assert t["donem"] and t["tarih"] and resmi(t["kaynak"]) and t["liste"] and all(x[0] in ("Lise", "Önlisans", "Lisans") and x[1] and 40 <= x[2] <= 100 for x in t["liste"]), f'{i["id"]}: taban puanlar hatalı'
+# beklenen: ilanı henüz çıkmamış alımlar. İlan çıkınca "ilan" alanına listedeki id yazılır, bekleyenlere bildirim gider.
+for b in v.get("beklenen", []):
+    assert all(b[k] for k in ("id", "ad", "kisa", "kurum", "gecen")) and resmi(b["sayfa"]) and date.fromisoformat(b["bakildi"]), f'{b["id"]}: beklenen alım hatalı'
+    assert "ilan" not in b or b["ilan"] in idler, f'{b["id"]}: bağlanan ilan listede yok'
+    assert "beden" not in b or beden_uygun(b["beden"]), f'{b["id"]}: boy ve kilo kuralı hatalı'
+# sonuclar: açıklanan sınav sonuçları; ilan listeden kalkmış olabilir.
+for s in v.get("sonuclar", []):
+    assert s["id"] and s["kurum"] and resmi(s["url"]) and date.fromisoformat(s["tarih"]), f'{s["id"]}: sonuç kaydı hatalı'
+assert len({s["id"] for s in v.get("sonuclar", [])}) == len(v.get("sonuclar", [])), "bir sonuç iki kez var"
 # Listeden kalkan ilanlar silinmez, arsiv.json içinde durur. Uygulama bu dosyayı okumaz.
 arsiv = [i["id"] for i in json.load(open("arsiv.json", encoding="utf-8"))["ilanlar"]]
 assert len(arsiv) == len(set(arsiv)) and not idler & set(arsiv), "bir ilan arşivde iki kez ya da hem listede hem arşivde"

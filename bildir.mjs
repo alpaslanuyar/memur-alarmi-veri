@@ -1,6 +1,6 @@
 // Listeye yeni eklenen ilanlar için telefonlara bildirim gönderir. .github/workflows/bildir.yml çalıştırır.
 // Kullanım: node bildir.mjs eski.json yeni.json
-//   node bildir.mjs --songun ilanlar.json   |   node bildir.mjs --deneme herkes   |   BASLIK=.. METIN=.. node bildir.mjs --kendi lise
+//   node bildir.mjs --songun ilanlar.json   |   node bildir.mjs --haftalik ilanlar.json   |   node bildir.mjs --deneme herkes   |   BASLIK=.. METIN=.. node bildir.mjs --kendi lise
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -39,7 +39,38 @@ export function sonGun(liste, simdi = Date.now()) {
     return [{ konu, baslik: `Yarın son gün: ${l.length} ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: ad + (l.length > 3 ? ` ve ${l.length - 3} ilan daha` : '') }];
   });
 }
-// Elle yazılan bildirim. Her telefon tek konuya abone olduğu için "herkes" bütün konulara birer kez gönderir.
+// Beklenen bir alımın ilanı çıkınca, takip edilen ilan değişince ve sonuç açıklanınca yalnızca bunu isteyen telefonlara gider.
+const an = (d) => { const s = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' }).format(new Date(d)).replace(':', '.'); return `${gun(d)}, ${s}`; };
+export function ozelMesajlar(eski, yeni, simdi = Date.now()) {
+  const bul = (l, id) => (l || []).find((x) => x.id === id), acik = (i) => new Date(i.son).getTime() > simdi, l = [];
+  for (const b of yeni.beklenen || []) {
+    const i = b.ilan && b.ilan !== bul(eski.beklenen, b.id)?.ilan ? bul(yeni.ilanlar, b.ilan) : null;
+    if (i && acik(i)) l.push({ konu: `beklenen-${b.id}`, baslik: `${b.kisa} ilanı çıktı`, govde: `${i.kurum}, ${sayi(i.kadro)} kadro. Başvuru ${gun(i.bas)} - ${gun(i.son)}.`, id: i.id });
+  }
+  const degisen = yeni.ilanlar.flatMap((i) => {
+    const e = bul(eski.ilanlar, i.id), d = [];
+    if (!e || (!acik(i) && !acik(e))) return [];
+    if (i.iptal && !e.iptal) return [{ konu: `takip-${i.id}`, baslik: `İlan iptal edildi: ${i.kurum}`, govde: `${i.unvan}. Resmi sayfadan kontrol et.`, id: i.id }];
+    if (new Date(i.son).getTime() !== new Date(e.son).getTime()) d.push(`Son gün ${new Date(i.son) > new Date(e.son) ? 'uzadı' : 'öne alındı'}: ${an(i.son)}`);
+    if (new Date(i.bas).getTime() !== new Date(e.bas).getTime()) d.push(`Başlangıç: ${an(i.bas)}`);
+    if (i.kadro !== e.kadro) d.push(`Alınacak kişi ${sayi(e.kadro)} iken ${sayi(i.kadro)} oldu`);
+    if (i.min !== e.min) d.push(`En az puan ${e.min} iken ${i.min} oldu`);
+    return d.length ? [{ konu: `takip-${i.id}`, baslik: `İlan değişti: ${i.kurum}`, govde: d.join('. '), id: i.id }] : [];
+  });
+  if (degisen.length > 10) console.log(`::warning::${degisen.length} ilan birden değişmiş, bu olağan dışı. Değişiklik bildirimi gönderilmedi.`);
+  else l.push(...degisen);
+  for (const s of yeni.sonuclar || []) if (!bul(eski.sonuclar, s.id)) l.push({ konu: `takip-${s.id}`, baslik: `Sonuç açıklandı: ${s.kurum}`, govde: 'Sonuca bakmak için dokun.', id: s.id });
+  return l;
+}
+// Pazar akşamı: son 7 günde eklenip hâlâ açık olanlar.
+export function haftalik(liste, simdi = Date.now()) {
+  const ilk = gunNo(simdi - 6 * 86400000), hafta = liste.ilanlar.filter((i) => i.eklenme >= ilk && !i.iptal && new Date(i.son).getTime() > simdi).sort((a, b) => b.kadro - a.kadro);
+  return Object.entries(KONU).flatMap(([konu, seviye]) => {
+    const l = hafta.filter((i) => !seviye || i.seviye.includes(seviye));
+    return l.length < 2 ? [] : [{ konu, baslik: `Bu hafta ${l.length} yeni ilan, ${sayi(l.reduce((t, i) => t + i.kadro, 0))} kadro`, govde: `En büyüğü ${l[0].kurum}, ${sayi(l[0].kadro)} kişi. Sana uyanlara bak.` }];
+  });
+}
+// Elle yazılan bildirim. Her telefon tek "ilan-" konusuna abone olduğu için "herkes" bütün konulara birer kez gönderir.
 export function kendi(kime, baslik, metin) {
   const temiz = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
   const [b, g] = [temiz(baslik), temiz(metin)];
@@ -92,7 +123,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [x, y] = process.argv.slice(2);
   const oku = (f) => JSON.parse(readFileSync(f, 'utf8'));
   const yeni = x.startsWith('--') ? null : oku(y);
-  const liste = yeni ? mesajlar(oku(x), yeni) : x === '--songun' ? sonGun(oku(y)) : x === '--kendi' ? kendi(y, process.env.BASLIK, process.env.METIN) : kendi(y, 'Deneme bildirimi', 'Memur Alarmı bildirimleri çalışıyor.');
+  const eski = yeni ? oku(x) : null;
+  const liste = yeni ? [...ozelMesajlar(eski, yeni), ...mesajlar(eski, yeni)] : x === '--haftalik' ? haftalik(oku(y)) : x === '--songun' ? sonGun(oku(y)) : x === '--kendi' ? kendi(y, process.env.BASLIK, process.env.METIN) : kendi(y, 'Deneme bildirimi', 'Memur Alarmı bildirimleri çalışıyor.');
   if (!liste.length) console.log('Bildirilecek ilan yok');
   else if (!process.env.FIREBASE_ANAHTAR) console.log('::warning::FIREBASE_ANAHTAR tanımlı değil, bildirim gönderilmedi');
   else { if (yeni) await yayinBekle(yeni.guncelleme); await gonder(liste); }

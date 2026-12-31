@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { govdeYap, jwt, kendi, mesajlar, sonGun } from './bildir.mjs';
+import { govdeYap, haftalik, jwt, kendi, mesajlar, ozelMesajlar, sonGun } from './bildir.mjs';
 const T = new Date('2026-12-31T09:00:00+03:00').getTime();
 const ilan = (id, o = {}) => ({ id, kurum: 'Kurum ' + id, unvan: 'Memur', kadro: 1200, seviye: ['Lisans'], bas: '2027-01-04T08:00:00+03:00', son: '2027-01-08T17:00:00+03:00', ...o });
 const L = (...ilanlar) => ({ ilanlar });
@@ -36,4 +36,18 @@ test('imza', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const [h, p, s] = jwt({ client_email: 'x', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) }).split('.');
   assert.ok(createVerify('RSA-SHA256').update(`${h}.${p}`).verify(publicKey, s, 'base64url'));
+});
+test('beklenen, değişen ve sonuç', () => {
+  const b = (o) => ({ beklenen: [{ id: 'pomem', kisa: 'Polis', ...o }] }), a = ilan('a'), O = (e, y) => ozelMesajlar(e, y, T);
+  assert.deepEqual(O({ ...L(a), ...b() }, { ...L(a, ilan('p', { kurum: 'Polis Akademisi' })), ...b({ ilan: 'p' }) }), [{ konu: 'beklenen-pomem', baslik: 'Polis ilanı çıktı', govde: 'Polis Akademisi, 1.200 kadro. Başvuru 4 Ocak - 8 Ocak.', id: 'p' }]);
+  assert.deepEqual(O({ ...L(a), ...b({ ilan: 'a' }) }, { ...L(a), ...b({ ilan: 'a' }) }), []); assert.deepEqual(O(L(a), { ...L(a), ...b() }), []);
+  const d = O(L(a), L(ilan('a', { son: '2027-01-15T17:00:00+03:00', kadro: 1300, kaynak: 'x', grup: [] })));
+  assert.deepEqual(d, [{ konu: 'takip-a', baslik: 'İlan değişti: Kurum a', govde: 'Son gün uzadı: 15 Ocak, 17.00. Alınacak kişi 1.200 iken 1.300 oldu', id: 'a' }]);
+  assert.equal(O(L(a), L(ilan('a', { iptal: true })))[0].baslik, 'İlan iptal edildi: Kurum a');
+  assert.deepEqual(O(L(a), { ...L(a), sonuclar: [{ id: 'eski', kurum: 'TCDD' }] }).map((x) => [x.konu, x.baslik]), [['takip-eski', 'Sonuç açıklandı: TCDD']]);
+  const cok = Array.from({ length: 11 }, (_, k) => 'c' + k); assert.deepEqual(O(L(...cok.map((x) => ilan(x))), L(...cok.map((x) => ilan(x, { kadro: 1 })))), []);
+});
+test('haftalık özet', () => {
+  const h = haftalik(L(ilan('a', { eklenme: '2026-12-25' }), ilan('b', { eklenme: '2026-12-31', kadro: 5000 }), ilan('c', { eklenme: '2026-12-24' })), T);
+  assert.deepEqual(h[0], { konu: 'ilan-hepsi', baslik: 'Bu hafta 2 yeni ilan, 6.200 kadro', govde: 'En büyüğü Kurum b, 5.000 kişi. Sana uyanlara bak.' }); assert.equal(h.some((x) => x.konu === 'ilan-lise'), false);
 });

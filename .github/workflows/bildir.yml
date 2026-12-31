@@ -6,12 +6,13 @@ on:
     paths: [ilanlar.json]
   schedule:
     - cron: '53 15 * * *' # her akşam 18.53 (Türkiye): yarın biten ilanlar, yoksa bir şey gitmez
+    - cron: '37 16 * * 0' # pazar 19.37 (Türkiye): haftanın özeti
   workflow_dispatch:
     inputs:
       ne:
         description: Ne gönderilsin
         type: choice
-        options: [kendi-mesajim, yarin-son-gun, deneme]
+        options: [kendi-mesajim, yarin-son-gun, haftalik-ozet, deneme]
       baslik:
         description: Başlık (yalnızca kendi-mesajim için, en fazla 60 harf)
         type: string
@@ -38,7 +39,7 @@ jobs:
         env:
           FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
           ONCEKI: ${{ github.event.before }}
-          NE: ${{ github.event_name == 'schedule' && 'yarin-son-gun' || inputs.ne }}
+          NE: ${{ github.event_name == 'schedule' && (github.event.schedule == '37 16 * * 0' && 'haftalik-ozet' || 'yarin-son-gun') || inputs.ne }}
           KIME: ${{ inputs.kime }}
           BASLIK: ${{ inputs.baslik }}
           METIN: ${{ inputs.metin }}
@@ -46,6 +47,7 @@ jobs:
           case "$NE" in
             kendi-mesajim) node bildir.mjs --kendi "$KIME"; exit ;;
             yarin-son-gun) node bildir.mjs --songun ilanlar.json; exit ;;
+            haftalik-ozet) node bildir.mjs --haftalik ilanlar.json; exit ;;
             deneme) node bildir.mjs --deneme "$KIME"; exit ;;
           esac
           if ! git show "$ONCEKI:ilanlar.json" > /tmp/eski.json 2>/dev/null; then echo "Önceki liste yok, bildirim gönderilmedi"; exit 0; fi
