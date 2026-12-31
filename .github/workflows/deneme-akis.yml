@@ -16,17 +16,34 @@ jobs:
               try:
                   r=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0 (memur-alarmi deneme)'}),timeout=30); return r.status,r.read().decode('utf-8','replace')
               except Exception as e: return str(e),''
-          for u in ('https://www.iskur.gov.tr/robots.txt','https://esube.iskur.gov.tr/robots.txt'):
-              s,t=al(u); print('S',u,s,t[:600].replace('\n',' / '))
-          s,t=al('https://www.iskur.gov.tr/')
-          for h,a in sorted(set(re.findall(r'<a[^>]+href="([^"]+)"[^>]*>\s*([\s\S]*?)</a>',t))):
-              a=re.sub(r'<[^>]+>|\s+',' ',html.unescape(a)).strip()
-              if re.search(r'ilan|kamu|kurumd|istihdam|rss|acik-?is',(h+a).lower()): print('L',h[:140],'|',a[:90])
-          s,t=al('https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx')
-          print('S form',re.findall(r'<form[^>]+>',t)[:2])
-          for x in re.findall(r'<(?:input|select|button)[^>]+>',t):
-              n=re.search(r'name="([^"]+)"',x); y=re.search(r'type="([^"]+)"',x); v=re.search(r'value="([^"]*)"',x)
-              if n and not n[1].startswith('__VIEW'): print('F',n[1],y and y[1],(v[1] if v else '')[:50])
-          for k in ('captcha','recaptcha','g-recaptcha','Kamu'): print('S',k,[html.unescape(re.sub(r'\s+',' ',t[max(0,m.start()-90):m.start()+90])) for m in list(re.finditer(k,t))[:4]])
+          import http.cookiejar,urllib.parse
+          op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())); op.addheaders=[('User-Agent','Mozilla/5.0 (memur-alarmi deneme)')]
+          duz=lambda x: re.sub(r'\s+',' ',html.unescape(re.sub(r'<(script|style)[\s\S]*?</\1>|<[^>]+>',' ',x))).strip()
+          for u in ('https://www.iskur.gov.tr/ilanlar/kurumdisi-kamu-isci-alim-ilanlari/','https://www.iskur.gov.tr/ilanlar/kamu-memur-alim-ilanlari/'):
+              s,t=al(u); l=[(h,duz(a)) for h,a in re.findall(r'<a[^>]+href="(/ilanlar/k[^"]+/[^"]+/)"[^>]*>([\s\S]*?)</a>',t)]
+              print('S',u,s,len(t),len(l))
+              for h,a in l[:25]: print('L',h[:150],'|',a[:140])
+              i=t.find('ilanlari/',t.find('</header')); d=duz(t); k=d.find('Ana Sayfa'); print('T',d[max(0,len(d)//2-600):len(d)//2+600])
+              if l:
+                  s,t=al('https://www.iskur.gov.tr'+l[0][0]); d=duz(t); j=d.find(l[0][1][-40:]); print('D',s,len(d),d[len(d)//3:len(d)//3+1500])
+          U='https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx'
+          t=op.open(U,timeout=40).read().decode('utf-8','replace')
+          print('S dugmeler',re.findall(r'<(?:a|input|button)[^>]*(?:Ara|ara)[^>]*>',t)[:8])
+          f={}
+          for x in re.findall(r'<input[^>]+>',t):
+              n=re.search(r'name="([^"]+)"',x); y=(re.search(r'type="([^"]+)"',x) or ['',''])[1]; v=re.search(r'value="([^"]*)"',x)
+              if n and y in('hidden','text'): f[html.unescape(n[1])]=html.unescape(v[1]) if v else ''
+          for n,ic in re.findall(r'<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)</select>',t):
+              o=re.search(r'<option[^>]*selected[^>]*value="([^"]*)"',ic) or re.search(r'<option[^>]*value="([^"]*)"',ic); f[html.unescape(n)]=o[1] if o else ''
+          print('S postback',sorted(set(re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t)))[:12])
+          f['ctl04$IsyeriTuruRadios']='kamuRadio'
+          hedef=[a or b or c for a,b,c in re.findall(r"__doPostBack\(&#39;([^&]+)|__doPostBack\('([^']+)|WebForm_PostBackOptions\(&quot;([^&]+)",t) if re.search('ara',(a or b or c).lower())]
+          print('S hedef',hedef[:5])
+          if hedef:
+              f['__EVENTTARGET']=hedef[0]
+              r=op.open(urllib.request.Request(U,data=urllib.parse.urlencode(f).encode()),timeout=60); t2=r.read().decode('utf-8','replace'); d=duz(t2)
+              print('S sonuc',r.status,r.geturl(),len(t2),len(re.findall('AcikIsIlanDetay',t2)))
+              for tr in re.findall(r'<tr[^>]*>([\s\S]*?)</tr>',t2)[:14]: print('R',duz(tr)[:260])
+              m=re.search(r'[^.]{0,80}kay[ıi]t[^.]{0,80}',d); print('S kayit',m and m[0])
           P
           python3 /tmp/a.py
