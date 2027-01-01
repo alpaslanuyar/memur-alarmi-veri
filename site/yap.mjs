@@ -37,7 +37,7 @@ export function yap(hedef, kok = KOK) {
   const oku = (f) => JSON.parse(readFileSync(kok + f, 'utf8')), ilanlar = oku('ilanlar.json'), arsiv = oku('arsiv.json').ilanlar;
   A = aramaOku(existsSync(kok + 'ayar.json') ? oku('ayar.json') : null); ADRES = A.adres || ESKI;
   const reh = ilanlar.ilanlar.find((i) => i.rehber === true && existsSync(`${kok}rehber/${i.id}.json`));
-  const veri = { adres: ADRES, ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), osym: existsSync(kok + 'osym.json') ? oku('osym.json') : null, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
+  const veri = { adres: ADRES, ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), osym: existsSync(kok + 'osym.json') ? oku('osym.json') : null, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), harita: oku('site/dosya/harita.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
   for (const x of ['/ilan', '/blog', '/alim']) mkdirSync(hedef + x, { recursive: true });
   const yaz = (f, x) => writeFileSync(`${hedef}/${f}`, x), simdi = Date.now(), hepsi = [...ilanlar.ilanlar, ...arsiv];
   const harita = []; // [yol, son değişiklik, içerik özeti] arama motorlarına verilecek sayfalar
