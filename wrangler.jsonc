@@ -6,5 +6,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": { "directory": "./yayin", "not_found_handling": "404-page", "run_worker_first": ["/panel", "/panel/*"] },
+  // Panel kullanıcıları. "migrations" satırı silinmez ve değiştirilmez.
+  "durable_objects": { "bindings": [{ "name": "UYELER", "class_name": "Uyeler" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Uyeler"] }],
   "triggers": { "crons": ["8,18,28,38,48,58 4-20 * * *"] } // 07.00-24.00, Türkiye
 }

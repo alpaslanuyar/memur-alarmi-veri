@@ -1,8 +1,9 @@
 // Yönetim paneli, sitenin /panel adresinde çalışır (isci.mjs). Değişikliği GitHub'daki listeye yazar; site ve uygulama oradan yenilenir.
 // Gizli değerler Cloudflare'den girilir, depoya yazılmaz:
-//   PANEL_SIFRE     en az 16 karakter, içinde harf ve rakam. Değişince açık oturumların hepsi kapanır.
+//   PANEL_SIFRE     "admin" kullanıcısının şifresi. En az 16 karakter, içinde harf ve rakam. Değişince açık oturumların hepsi kapanır.
 //   GITHUB_ANAHTAR  yalnızca bu depo için, "Contents" ve "Actions" Read and write izinli GitHub anahtarı
 // Siteye reklam ya da başka bir dış betik eklenmeden önce panel ayrı bir alt adrese (panel.alanadi) taşınmalı: aynı adresteki betik açık oturumu kullanabilir.
+import { adDuzelt, esit, sifreUygun } from './uyeler.mjs';
 import { bildirimYaz, Hata, ilanYaz, iptalYaz, yaz } from './kural.mjs';
 
 const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/';
@@ -39,58 +40,66 @@ async function veri(gh) {
   return { guncelleme: a.v.guncelleme, ilanlar: a.v.ilanlar, beklenen: a.v.beklenen ?? [], sinavlar: t.v.sinavlar, bekleyen: d.v.duyurular.filter((x) => x.goster).map(({ id, kurum, ad, bas }) => ({ id, kurum, ad, bas })), robot: kisa(robot), bildir: kisa(bildir) };
 }
 const sessiz = (g) => (g.bildir === true ? '' : ' [sessiz]'); // bildir.yml bu işareti görünce bildirim göndermez
+// Her iş panelde "Son işlemler"e yazılacak bir cümle döndürür. uye: uyeler.mjs, b: { ad, rol }.
+const YON = ['yonetici'], HERKES = ['yonetici', 'editor'];
+const kisi = (ne, yazi) => async ({ uye, g, b, t }) => { const c = await uye[ne](g, ne === 'sil' ? b.ad : t); if (c.hata) throw new Hata(c.hata); return { c, is: yazi(c.ad) }; };
 const ISLER = {
-  '/panel/api/ilan': (gh, g) => kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`),
-  '/panel/api/iptal': (gh, g) => kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`),
-  '/panel/api/bildirim': async (gh, g) => {
-    const r = await gh('actions/workflows/bildir.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: bildirimYaz(g) }) });
+  '/panel/api/ilan': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
+  '/panel/api/iptal': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.iptal ? 'iptal etti' : 'yeniden açtı'}` }; }],
+  '/panel/api/bildirim': [YON, async ({ gh, g }) => {
+    const m = bildirimYaz(g), r = await gh('actions/workflows/bildir.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: m }) });
     if (!r.ok) throw new Error(`GitHub bildirim: HTTP ${r.status}`);
-  },
+    return { c: {}, is: `bildirim gönderdi: ${m.baslik}` };
+  }],
+  '/panel/api/kisi-ekle': [YON, kisi('ekle', (x) => `${x} kullanıcısını ekledi`)],
+  '/panel/api/kisi-sifre': [YON, kisi('yenile', (x) => `${x} kullanıcısının şifresini yeniledi`)],
+  '/panel/api/kisi-sil': [YON, kisi('sil', (x) => `${x} kullanıcısını sildi`)],
 };
 
 // ---- Giriş
 const SURE = 24 * 3600, CEREZ = '__Secure-panel', bayt = (x) => new TextEncoder().encode(x), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
-export const sifreUygun = (s) => typeof s === 'string' && s.length >= 16 && /\p{L}/u.test(s) && /\d/.test(s) && new Set(s).size >= 8;
 async function imza(sifre, metin) { const k = await crypto.subtle.importKey('raw', bayt(sifre), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, bayt(metin))); }
-// Karşılaştırma süresi kaç harfin tuttuğunu belli etmesin diye bütün uzunluk gezilir.
-const esit = (a, b) => { let f = a.length ^ b.length; for (let k = 0; k < a.length; k++) f |= a.charCodeAt(k) ^ (b.charCodeAt(k) || 0); return f === 0; };
-const oturumYap = async (sifre, t) => { const son = Math.floor(t / 1000) + SURE; return `${son}.${await imza(sifre, 'oturum ' + son)}`; };
-async function oturumVar(istek, sifre, t) {
-  const [, son, im] = new RegExp(`(?:^|;\\s*)${CEREZ}=(\\d{10})\\.([0-9a-f]{64})(?:;|$)`).exec(istek.headers.get('cookie') || '') ?? [];
-  return !!son && +son > t / 1000 && esit(await imza(sifre, 'oturum ' + son), im);
+// Çerez: bitiş|kullanıcı|sürüm|imza. İmza PANEL_SIFRE ile atılır, elle değiştirilemez.
+async function oturumYap(sifre, ad, surum, t) { const m = `${Math.floor(t / 1000) + SURE}|${ad}|${surum}`; return `${m}|${await imza(sifre, 'oturum ' + m)}`; }
+async function oturum(istek, sifre, uye, t) {
+  const [, m, son, ad, surum, im] = new RegExp(`(?:^|;\\s*)${CEREZ}=((\\d{10})\\|([a-z0-9._-]{3,30})\\|([a-z0-9]{1,8}))\\|([0-9a-f]{64})(?:;|$)`).exec(istek.headers.get('cookie') || '') ?? [];
+  if (!m || +son <= t / 1000 || !esit(await imza(sifre, 'oturum ' + m), im)) return null;
+  const rol = ad === 'admin' ? 'yonetici' : await uye.rol(ad, surum);
+  return rol ? { ad, rol } : null;
 }
 const cerez = (deger, sure) => `${CEREZ}=${deger}; Path=/panel; Max-Age=${sure}; HttpOnly; Secure; SameSite=Strict`;
-// Aynı adresten 15 dakikada 10 yanlış denemeden sonra bekletir. Sayaç Cloudflare'in o anki kopyasında durur; asıl koruma şifrenin uzunluğudur.
-const YANLIS = new Map();
-const kilitli = (ip, t) => { const l = (YANLIS.get(ip) ?? []).filter((x) => x > t - 9e5); if (l.length) YANLIS.set(ip, l); else YANLIS.delete(ip); return l.length >= 10; };
-const yanlis = (ip, t) => { if (YANLIS.size > 5000) YANLIS.clear(); YANLIS.set(ip, [...(YANLIS.get(ip) ?? []), t]); };
 
 const sayfa = (html, csp, status = 200, ek = {}) => new Response(html, { status, headers: { ...GENEL, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; ${csp}`, ...ek } });
-// html: { sayfa, giris }, isci.mjs verir.
-export async function panel(istek, env, html, t = Date.now()) {
+// html: { sayfa, giris }, uye: kullanıcı defteri; ikisini de isci.mjs verir.
+export async function panel(istek, env, html, uye, t = Date.now()) {
   const u = new URL(istek.url), yol = u.pathname.replace(/\/$/, ''), sifre = env.PANEL_SIFRE, api = yol.startsWith('/panel/api/');
   const giris = (m, status) => sayfa(html.giris.replace('{{HATA}}', () => m), "form-action 'self'", status), git = (c) => new Response(null, { status: 303, headers: { ...GENEL, location: '/panel', 'set-cookie': c } });
   if (!sifreUygun(sifre)) return api ? json({ hata: 'Panel kapalı.' }, 403) : giris(sifre ? 'Panel kapalı: PANEL_SIFRE en az 16 karakter olmalı, içinde harf ve rakam bulunmalı.' : 'Panel kapalı: Cloudflare’de PANEL_SIFRE henüz girilmemiş.', 403);
   // Başka bir site, açık oturumu kullanarak buraya istek gönderemesin.
   if (istek.method === 'POST' && istek.headers.get('origin') !== u.origin) return json({ hata: 'İstek panelden gelmedi.' }, 403);
   if (yol === '/panel/giris' && istek.method === 'POST') {
-    const ip = istek.headers.get('cf-connecting-ip') ?? '';
-    if (kilitli(ip, t)) return giris('Çok fazla yanlış deneme oldu. 15 dakika sonra yeniden dene.', 429);
-    const f = await istek.formData().catch(() => null), y = f?.get('sifre');
-    if (typeof y === 'string' && y.length <= 200 && esit(await imza('giris', sifre), await imza('giris', y))) { YANLIS.delete(ip); return git(cerez(await oturumYap(sifre, t), SURE)); }
-    yanlis(ip, t); return giris('Şifre yanlış.', 401);
+    const ip = istek.headers.get('cf-connecting-ip') ?? '', f = await istek.formData().catch(() => null), ad = adDuzelt(f?.get('ad')), y = f?.get('sifre');
+    if (!(await uye.dene(ip, t))) return giris('Çok fazla yanlış deneme oldu. 15 dakika sonra yeniden dene.', 429);
+    const k = typeof y !== 'string' || !y || y.length > 200 ? null : ad === 'admin' ? (esit(await imza('giris', sifre), await imza('giris', y)) ? { surum: '0' } : null) : await uye.dogru(ad, y);
+    if (!k) return giris('Kullanıcı adı ya da şifre yanlış.', 401);
+    await uye.girdi(ad, ip, t); return git(cerez(await oturumYap(sifre, ad, k.surum, t), SURE));
   }
   if (yol === '/panel/cikis') return git(cerez('', 0));
-  if (!(await oturumVar(istek, sifre, t))) return api ? json({ hata: 'Oturumun bitti. Sayfayı yenileyip yeniden gir.' }, 401) : giris('', 200);
+  const b = await oturum(istek, sifre, uye, t);
+  if (!b) return api ? json({ hata: 'Oturumun bitti. Sayfayı yenileyip yeniden gir.' }, 401) : giris('', 200);
   try {
     if (istek.method === 'GET') {
       if (yol === '/panel') { const n = crypto.randomUUID(); return sayfa(html.sayfa.replaceAll('{{N}}', n), `script-src 'nonce-${n}'; connect-src 'self'; form-action 'none'`); }
-      if (yol === '/panel/api/veri') return json(await veri(github(env)));
+      if (yol === '/panel/api/veri') return json({ ...(await veri(github(env))), ben: b });
+      if (yol === '/panel/api/kisiler' && b.rol === 'yonetici') return json(await uye.liste());
     }
     const is = istek.method === 'POST' && ISLER[yol];
     if (!is) return json({ hata: 'Böyle bir sayfa yok.' }, 404);
+    if (!is[0].includes(b.rol)) return json({ hata: 'Bu işi yalnızca yönetici yapabilir.' }, 403);
     const g = istek.headers.get('content-type')?.startsWith('application/json') ? await istek.json().catch(() => null) : null; if (!g || typeof g !== 'object') return json({ hata: 'Boş istek.' }, 400);
-    return json({ tamam: true, ilan: await is(github(env), g) });
+    const { c, is: yazi } = await is[1]({ gh: github(env), uye, g, b, t });
+    await uye.yaz(b.ad, yazi, t).catch((e) => console.error(e)); // iş bitti, kayıt tutulamazsa da sonuç bozulmaz
+    return json({ tamam: true, ...c });
   } catch (e) {
     if (e instanceof Hata) return json({ hata: e.message }, 422);
     console.error(e); return json({ hata: 'GitHub şu an yanıt vermedi. Listeyi yenile, kayıt geçmediyse yeniden dene.' }, 502);

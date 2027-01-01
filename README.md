@@ -10,4 +10,4 @@ Cloudflare'deki zamanlayıcı (`yedek.mjs`), robot geç kalırsa onu uyandırır
 
 Bu depo resmi bir kurum deposu değildir.
 
-Yönetim paneli (`panel/`) sitenin `/panel` adresindedir, şifresi Cloudflare'deki `PANEL_SIFRE` gizli değeridir. Değişikliği `ilanlar.json` dosyasına kayıt olarak yazar; kayıt mesajında `[sessiz]` varsa bildirim gitmez. Siteye dış betik (reklam gibi) eklenmeden önce panel ayrı bir alt adrese taşınmalıdır.
+Yönetim paneli (`panel/`) sitenin `/panel` adresindedir. `admin` kullanıcısının şifresi Cloudflare'deki `PANEL_SIFRE` gizli değeridir; diğer kullanıcılar panelden eklenir ve Cloudflare'de (Durable Object `Uyeler`) saklanır. Değişikliği `ilanlar.json` dosyasına kayıt olarak yazar; kayıt mesajında `[sessiz]` varsa bildirim gitmez. Siteye dış betik (reklam gibi) eklenmeden önce panel ayrı bir alt adrese taşınmalıdır.
