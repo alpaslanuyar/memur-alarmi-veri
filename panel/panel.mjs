@@ -4,7 +4,7 @@
 //   GITHUB_ANAHTAR  yalnızca bu depo için, "Contents" ve "Actions" Read and write izinli GitHub anahtarı
 // Siteye reklam ya da başka bir dış betik eklenmeden önce panel ayrı bir alt adrese (panel.alanadi) taşınmalı: aynı adresteki betik açık oturumu kullanabilir.
 import { adDuzelt, esit, sifreUygun } from './uyeler.mjs';
-import { bildirimYaz, Hata, ilanYaz, iptalYaz, yaz } from './kural.mjs';
+import { ayarYaz, bildirimYaz, Hata, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
 
 const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/';
 const GENEL = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
@@ -24,10 +24,10 @@ async function dosya(gh, ad) {
 }
 const b64 = (s) => { const b = new TextEncoder().encode(s); let x = ''; for (let k = 0; k < b.length; k += 8192) x += String.fromCharCode(...b.subarray(k, k + 8192)); return btoa(x); };
 // Robot aynı anda listeyi değiştirdiyse GitHub 409 döner; en yeni liste okunup yeniden denenir, kimsenin değişikliği ezilmez.
-async function kaydet(gh, degistir, mesaj) {
+async function kaydet(gh, degistir, mesaj, ad = 'ilanlar.json', cevir = yaz) {
   for (let k = 0; k < 4; k++) {
-    const { sha, v } = await dosya(gh, 'ilanlar.json'), s = degistir(v);
-    const r = await gh('contents/ilanlar.json', { method: 'PUT', body: JSON.stringify({ branch: 'main', sha, message: mesaj(s.i), content: b64(yaz(s.v)) }) });
+    const { sha, v } = await dosya(gh, ad), s = degistir(v);
+    const r = await gh(`contents/${ad}`, { method: 'PUT', body: JSON.stringify({ branch: 'main', sha, message: mesaj(s.i), content: b64(cevir(s.v)) }) });
     if (r.ok) return s.i;
     if (r.status !== 409) throw new Error(`GitHub kayıt: HTTP ${r.status}`);
   }
@@ -35,9 +35,9 @@ async function kaydet(gh, degistir, mesaj) {
 }
 async function veri(gh) {
   const son = async (yol) => (await (await gh(yol)).json()).workflow_runs?.[0];
-  const [a, d, t, robot, bildir] = await Promise.all([dosya(gh, 'ilanlar.json'), dosya(gh, 'duyuru.json'), dosya(gh, 'takvim.json'), son('actions/workflows/robot.yml/runs?per_page=1&status=completed'), son('actions/workflows/bildir.yml/runs?per_page=1')]);
+  const [a, y, ayar, d, t, robot, bildir] = await Promise.all([dosya(gh, 'ilanlar.json'), dosya(gh, 'yazilar.json'), dosya(gh, 'ayar.json'), dosya(gh, 'duyuru.json'), dosya(gh, 'takvim.json'), son('actions/workflows/robot.yml/runs?per_page=1&status=completed'), son('actions/workflows/bildir.yml/runs?per_page=1')]);
   const kisa = (r) => r && { t: r.run_started_at, sonuc: r.conclusion, durum: r.status, ad: r.display_title };
-  return { guncelleme: a.v.guncelleme, ilanlar: a.v.ilanlar, beklenen: a.v.beklenen ?? [], sinavlar: t.v.sinavlar, bekleyen: d.v.duyurular.filter((x) => x.goster).map(({ id, kurum, ad, bas }) => ({ id, kurum, ad, bas })), robot: kisa(robot), bildir: kisa(bildir) };
+  return { guncelleme: a.v.guncelleme, ilanlar: a.v.ilanlar, beklenen: a.v.beklenen ?? [], yazilar: y.v.yazilar, ayar: ayar.v, sinavlar: t.v.sinavlar, bekleyen: d.v.duyurular.filter((x) => x.goster).map(({ id, kurum, ad, bas }) => ({ id, kurum, ad, bas })), robot: kisa(robot), bildir: kisa(bildir) };
 }
 const sessiz = (g) => (g.bildir === true ? '' : ' [sessiz]'); // bildir.yml bu işareti görünce bildirim göndermez
 // Her iş panelde "Son işlemler"e yazılacak bir cümle döndürür. uye: uyeler.mjs, b: { ad, rol }.
@@ -46,6 +46,9 @@ const kisi = (ne, yazi) => async ({ uye, g, b, t }) => { const c = await uye[ne]
 const ISLER = {
   '/panel/api/ilan': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
   '/panel/api/iptal': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.iptal ? 'iptal etti' : 'yeniden açtı'}` }; }],
+  '/panel/api/yazi': [HERKES, async ({ gh, g }) => { const yazi = await kaydet(gh, (v) => yaziYaz(v, g), (y) => `Panel: blog yazısı ${g.id ? 'düzenlendi' : 'eklendi'}, ${y.id}`, 'yazilar.json', yazilariYaz); return { c: { yazi }, is: `"${yazi.baslik}" yazısını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
+  '/panel/api/yazi-sil': [HERKES, async ({ gh, g }) => { const yazi = await kaydet(gh, (v) => yaziSil(v, g), (y) => `Panel: blog yazısı silindi, ${y.id}`, 'yazilar.json', yazilariYaz); return { c: { silinen: yazi.id }, is: `"${yazi.baslik}" yazısını sildi` }; }],
+  '/panel/api/ayar': [YON, async ({ gh, g }) => { const ayar = await kaydet(gh, (v) => ayarYaz(v, g), (x) => `Panel: yapay zekâ blogu ${x.yapayBlog ? 'açıldı' : 'kapatıldı'}`, 'ayar.json', (v) => JSON.stringify(v) + '\n'); return { c: { ayar }, is: `yapay zekâ blogunu ${ayar.yapayBlog ? 'açtı' : 'kapattı'}` }; }],
   '/panel/api/bildirim': [YON, async ({ gh, g }) => {
     const m = bildirimYaz(g), r = await gh('actions/workflows/bildir.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: m }) });
     if (!r.ok) throw new Error(`GitHub bildirim: HTTP ${r.status}`);
@@ -89,7 +92,7 @@ export async function panel(istek, env, html, uye, t = Date.now()) {
   if (!b) return api ? json({ hata: 'Oturumun bitti. Sayfayı yenileyip yeniden gir.' }, 401) : giris('', 200);
   try {
     if (istek.method === 'GET') {
-      if (yol === '/panel') { const n = crypto.randomUUID(); return sayfa(html.sayfa.replaceAll('{{N}}', n), `script-src 'nonce-${n}'; connect-src 'self'; form-action 'none'`); }
+      if (yol === '/panel') { const n = crypto.randomUUID(); return sayfa(html.sayfa.replaceAll('{{N}}', n), `script-src 'nonce-${n}' ${u.origin}/s/; connect-src 'self'; form-action 'none'`); }
       if (yol === '/panel/api/veri') return json({ ...(await veri(github(env))), ben: b });
       if (yol === '/panel/api/kisiler' && b.rol === 'yonetici') return json(await uye.liste());
     }

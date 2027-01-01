@@ -1,5 +1,6 @@
 // Panelden gelen ilanı denetleyip listeye işler. Ağ yok, yalnızca veri; kontrol.py ve uygulamanın kurallarıyla aynı sonucu verir.
 import { denetle, ILLER, izinliLink, resmiLink } from '../site/dosya/kural/kural.js';
+import { KONULAR, kotuLink, yaziGecerli } from '../site/dosya/yazi.js';
 
 export const SEVIYE = ['İlköğretim', 'Lise', 'Önlisans', 'Lisans'];
 export const KIME = ['herkes', 'ilkogretim', 'lise', 'onlisans', 'lisans'];
@@ -66,6 +67,26 @@ export function iptalYaz(v, { id, iptal }, simdi = Date.now()) {
   if (!!e.iptal === !!iptal) dur(iptal ? 'Bu ilan zaten iptal edilmiş.' : 'Bu ilan iptal edilmemiş.');
   const { iptal: _, ...i } = e, y = iptal ? { ...i, iptal: true } : i;
   return { v: { ...v, guncelleme: simdiYaz(simdi), ilanlar: v.ilanlar.map((x) => (x === e ? y : x)) }, i: y };
+}
+// Blog: yazilar.json. Yeni yazı en üste eklenir, adresi sonradan değişmez.
+export const yazilariYaz = (v) => `{"yazilar":[\n${v.yazilar.map((y) => JSON.stringify(y)).join(',\n')}\n]}\n`;
+export function yaziYaz(v, g, simdi = Date.now()) {
+  const eski = g.id ? v.yazilar.find((y) => y.id === g.id) ?? dur('Bu yazı listede yok, sayfayı yenile.') : null, bugun = tr(simdi).slice(0, 10);
+  const y = { baslik: temiz(g.baslik, 110) || dur('Başlık boş.'), ozet: temiz(g.ozet, 220) || dur('Özet boş.'), konu: KONULAR.includes(g.konu) ? g.konu : dur('Konu seçilmedi.'), govde: String(g.govde ?? '').replace(/\r/g, '').replace(/[^\P{Cc}\n]|\p{Cf}/gu, '').replace(/\n{3,}/g, '\n\n').trim() };
+  if (y.govde.length < 200) dur('Yazı çok kısa, en az 200 harf yaz.');
+  if (y.govde.length > 20000) dur('Yazı çok uzun, en fazla 20.000 harf olabilir.');
+  const k = kotuLink(y.govde); if (k !== undefined) dur(`"${k.slice(0, 60)}" linki açılmaz. Yalnızca resmî siteler, izinli haber siteleri ve / ile başlayan kendi sayfalarımız olur.`);
+  let s;
+  if (eski) { s = { ...eski, ...y }; if (esit(s, eski)) dur('Hiçbir şey değişmedi.'); if (eski.tarih !== bugun) s.guncel = bugun; }
+  else { const a = sade(y.baslik).slice(0, 80).replace(/-$/, '') || 'yazi'; let id = a, n = 2; while (v.yazilar.some((x) => x.id === id)) id = `${a}-${n++}`; s = { id, ...y, tarih: bugun }; }
+  if (!yaziGecerli(s)) dur('Yazı denetimden geçmedi, alanları kontrol et.');
+  return { v: { yazilar: eski ? v.yazilar.map((x) => (x === eski ? s : x)) : [s, ...v.yazilar] }, i: s };
+}
+// Günlük yazıyı hazırlayan zamanlanmış görev çalışmadan önce bu ayara bakar.
+export const ayarYaz = (v, { yapayBlog }) => (typeof yapayBlog !== 'boolean' ? dur('Ayar hatalı.') : { v: { ...v, yapayBlog }, i: { yapayBlog } });
+export function yaziSil(v, { id }) {
+  const y = v.yazilar.find((x) => x.id === id) ?? dur('Bu yazı listede yok, sayfayı yenile.');
+  return { v: { yazilar: v.yazilar.filter((x) => x !== y) }, i: y };
 }
 export function bildirimYaz(g) {
   const baslik = temiz(g.baslik, 60), metin = temiz(g.metin, 240);

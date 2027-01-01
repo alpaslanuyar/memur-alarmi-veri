@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { bildirimYaz, ilanYaz, iptalYaz, yaz } from './kural.mjs';
+import { ayarYaz, bildirimYaz, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
 import { panel } from './panel.mjs';
 import { Defter, sifreUret, sifreUygun } from './uyeler.mjs';
 
@@ -50,6 +50,14 @@ test('bildirim metni', () => {
   for (const g of [{ baslik: '', metin: 'x', kime: 'lise' }, { baslik: 'x'.repeat(61), metin: 'x', kime: 'lise' }, { baslik: 'x', metin: 'x', kime: 'deneme' }]) assert.throws(() => bildirimYaz(g));
 });
 
+test('blog yazısı eklenir, düzenlenir, silinir', () => {
+  const B = JSON.parse(readFileSync(KOK + 'yazilar.json', 'utf8')), g = { baslik: 'Örnek  Yazı: KPSS’siz', konu: 'KPSS', ozet: 'Kısa özet.', govde: 'a'.repeat(210) + '\r\n\r\n\r\n[İlanlar](/ilanlar)' };
+  const a = yaziYaz(B, g, T); assert.match(a.i.id, /^ornek-yazi-kpss-siz$/); assert.equal(a.v.yazilar.length, B.yazilar.length + 1); assert.deepEqual(JSON.parse(yazilariYaz(a.v)), a.v); assert.ok(!/\r|\n{3}/.test(a.i.govde));
+  assert.equal(yaziYaz(a.v, g, T).i.id, 'ornek-yazi-kpss-siz-2');
+  const b = yaziYaz(a.v, { ...a.i, ozet: 'Yeni özet.' }, T + 2 * 864e5); assert.equal(b.i.id, a.i.id); assert.equal(b.i.tarih, a.i.tarih); assert.ok(b.i.guncel > b.i.tarih); assert.throws(() => yaziYaz(a.v, a.i, T), /Hiçbir şey/);
+  assert.deepEqual(yaziSil(a.v, a.i).v, B); assert.deepEqual(ayarYaz({ x: 1 }, { yapayBlog: false }).v, { x: 1, yapayBlog: false }); assert.throws(() => ayarYaz({}, { yapayBlog: 'evet' }));
+  for (const [d, m] of [[{ baslik: '' }, /Başlık/], [{ konu: 'Yok' }, /Konu/], [{ govde: 'kısa' }, /kısa/], [{ govde: g.govde + ' [x](https://kotu.com/)' }, /linki açılmaz/], [{ id: 'yok' }, /listede yok/]]) assert.throws(() => yaziYaz(B, { ...g, ...d }, T), m);
+});
 // Durable Object deposunun yerine geçen basit bir Map.
 const depo = () => { const m = new Map(); return { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => void m.set(k, structuredClone(v)), delete: async (k) => m.delete(k), list: async ({ prefix }) => new Map([...m].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1))) }; };
 const S = 'dogru-sifre-Uzun-2027', A = 'https://site.test', H = { sayfa: 'PANEL {{N}}', giris: 'GIRIS {{HATA}}' };

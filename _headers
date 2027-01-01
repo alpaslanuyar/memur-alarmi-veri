@@ -11,6 +11,9 @@
   Cache-Control: public, max-age=120
   Access-Control-Allow-Origin: *
 
+/yazilar.json
+  Cache-Control: public, max-age=120
+
 /takvim.json
   Cache-Control: public, max-age=120
   Access-Control-Allow-Origin: *

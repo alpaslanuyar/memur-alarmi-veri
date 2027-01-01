@@ -6,6 +6,7 @@ import { rehberDenetle, acikKadrolar, bolumBul, puanOku, kurumAra, oner, ekle, t
 import { puanDenetle, puanAra, acikOlan, ESIK, esikBul, sonYil } from './kural/puan.js';
 import { ADIM, surec } from './kural/surec.js';
 import { izle } from './kural/degisim.js';
+import { yaziDenetle, govdeHtml } from './yazi.js';
 const { durum, sayi: S, tarih, saat, kisaTarih, uyum, kucuk, iskurMu, kpssYok } = Q;
 
 const $ = (i) => document.getElementById(i), I = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
@@ -21,7 +22,7 @@ const kaydet = (y) => { K = { ...K, ...y }; try { localStorage.setItem('memur-al
 const profilYaz = (y) => kaydet({ profil: { ...K.profil, ...y } });
 
 // ---- Ekranların geçici durumu
-let V = null, D = null, TV = null, R = null, PU = null, TR = null;
+let V = null, D = null, TV = null, R = null, PU = null, TR = null, YZ = null;
 const U = { tur: '', filtre: 'Tümü', ara: '', il: '', kart: '', sirala: 'son', gun: '', kac: 20, sg: 0, tk: 0, tkv: 0, puanD: '', puanE: null, puanAra: '', eski: false, puanKac: 20, bolum: '', kAra: '', kTur: '', kSira: 'kadro', kKac: 40, kod: '', bilgi: '', sahte: '', ser: '', tPuan: '', tDuz: '', tAra: '', tIl: '', tKac: 30, hepsi: false };
 const bul = (id) => V.ilanlar.find((i) => i.id === id) || K.arsiv[id];
 const RI = () => V.ilanlar.find((i) => Q.rehberAcik(i));
@@ -187,6 +188,15 @@ ${a ? `<div class="kr yg"><div><p class="gr">${t.bolum ? 'Bu ilanda bölümüne 
 <div class="iki"><div class="kr"><p class="leg">Görünüm</p><div class="cip">${['Açık', 'Koyu', 'Cihaza göre'].map((x) => cip('tema:' + x, x, K.tema === x)).join('')}</div><p class="leg" style="margin-top:16px">Yazı büyüklüğü</p><div class="cip">${['Normal', 'Büyük', 'Çok büyük'].map((x) => cip('yazi:' + x, x, K.yazi === x)).join('')}</div></div><div class="kr"><h2>Bilgilerim</h2><p class="gr">Profilin, takiplerin, başvuruların ve tercih listen bu cihazdan silinir.</p><p style="margin-top:10px">${U.bilgi === 'sil' ? dg('silKesin', 'Evet, hepsini sil') + ' ' + dg('silVazgec', 'Vazgeç', 'cz') : dg('sil', 'Bilgilerimi sil', 'cz')}</p></div></div>`);
   },
 
+  blog() {
+    if (!YZ) { yaziYukle(); return sayfa(basla('Blog') + '<p>Yazılar yükleniyor.</p>'); }
+    return sayfa(`${basla('Blog', 'KPSS, memur ve işçi alımları hakkında kısa ve kaynaklı yazılar.')}<div class="yzl">${YZ.map(yaziKart).join('') || '<p>Henüz yazı yok.</p>'}</div>`);
+  },
+  yazi(id) {
+    if (!YZ) { yaziYukle(); return sayfa('<p>Yazı yükleniyor.</p>'); }
+    const y = YZ.find((x) => x.id === id); if (!y) return sayfa(`${basla('Bu yazı yok')}<p style="margin-top:10px">Kaldırılmış ya da adresi değişmiş olabilir. <a href="/blog">Bütün yazılar</a></p>`);
+    return `<section class="ds"><div class="ic"><a href="/blog">Bütün yazılar</a><h1>${E(y.baslik)}</h1><p class="yzt">${E(y.konu)}, ${tarih(y.tarih)}${y.guncel && y.guncel !== y.tarih ? `. Güncelleme: ${tarih(y.guncel)}` : ''}</p></div></section><div class="ic syf"><article class="met yaz"><p class="yzo">${E(y.ozet)}</p>${govdeHtml(y.govde)}${y.yapay ? '<p class="gr" style="font-size:15px;margin-top:28px">Bu yazıyı yapay zekâ, listemizdeki ilan bilgilerinden hazırladı. Başvurmadan önce resmî ilanı oku.</p>' : ''}</article>${YZ.length > 1 ? `<h2 style="margin-top:38px">Diğer yazılar</h2><div class="yzl">${YZ.filter((x) => x !== y).slice(0, 3).map(yaziKart).join('')}</div>` : ''}</div>`;
+  },
   hakkimizda: () => sayfa(`<div class="met">${basla('Hakkımızda')}<p>Memur Alarmı, kamu kurumlarının memur, sözleşmeli ve işçi alımı ilanlarını tek yerde toplayan bağımsız bir sitedir. Hiçbir resmî kurumla bağlantısı yoktur.</p><p>İlanları Resmî Gazete, ÖSYM, İŞKUR, Kariyer Kapısı ve kurumların kendi sayfalarından takip ediyoruz. Her ilanda kaynağın linki vardır.</p><p>Buradaki bilgiler özettir. Başvurmadan önce resmî ilanı mutlaka oku.</p></div>`),
   sss: () => sayfa(`<div class="met">${basla('Sık sorulan sorular')}<div style="margin-top:14px">${[['Buradan başvuru yapabilir miyim?', 'Hayır. Başvuru, ilanda yazan resmî sayfadan yapılır. İlan sayfasındaki "Başvuru sayfasını aç" düğmesi seni oraya götürür.'], ['Site ücretli mi?', 'Hayır, site de uygulama da ücretsizdir.'], ['İŞKUR\'daki bütün ilanlar burada mı?', 'Hayır. Yalnızca kamu kurumlarının işçi alımları var, özel sektör ilanlarını göstermiyoruz.'], ['e-Devlet şifrem gerekir mi?', 'Hayır. Bu site e-Devlet, ÖSYM ya da İŞKUR şifreni hiçbir zaman istemez.'], ['İlanlar ne sıklıkla yenileniyor?', 'Robotumuz gündüz 10 dakikada bir yeni ilan arar. Ayrıntılar her gün 07.00 ve 15.00\'te kontrol edilir.'], ['"Sana uyuyor mu" nasıl hesaplanıyor?', 'Profiline yazdığın öğrenim, bölüm, puan, yaş, cinsiyet, ehliyet, belge, boy ve kilo ilandaki şartlarla karşılaştırılır. İlanda açık yazmayan şart için "kontrol et" yazar.'], ['Bilgilerim nerede duruyor?', 'Yalnızca kendi cihazında. Üyelik yok, bize hiçbir şey gönderilmez. Profilim sayfasından hepsini silebilirsin.']].map(([a, b], k) => `<details${k ? '' : ' open'}><summary>${a}</summary><p style="margin-top:0">${b}</p></details>`).join('')}</div></div>`),
   iletisim: () => sayfa(`<div class="met">${basla('İletişim')}<p>Yanlış bir bilgi gördüysen ya da eksik ilan varsa yaz, düzeltelim.</p><div class="kr" style="margin-top:18px"><h3>E-posta</h3><p style="margin-top:4px">Adres henüz eklenmedi, buraya yazılacak.</p></div></div>`),
@@ -218,6 +228,8 @@ function rehberli(ad, f) {
 }
 const yukleniyor = new Set();
 const yukle = (f, koy) => { if (yukleniyor.has(f)) return; yukleniyor.add(f); fetch(f).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((v) => { koy(v); ciz(); }).catch(() => { yukleniyor.delete(f); toast('Veri yüklenemedi, sayfayı yenile.'); }); };
+const yaziYukle = () => yukle('/yazilar.json', (v) => { YZ = yaziDenetle(v); });
+const yaziKart = (y) => `<a class="kr yzk" href="/blog/${E(y.id)}"><span class="yzt">${E(y.konu)}, ${tarih(y.tarih)}</span><h3>${E(y.baslik)}</h3><p>${E(y.ozet)}</p></a>`;
 const rehberYukle = () => yukle(`/rehber/${RI().id}.json`, (v) => { R = rehberDenetle(v); });
 
 // ---- Çizim ve olaylar
@@ -237,11 +249,13 @@ const ADLAR = {
   rehber: ['KPSS tercih rehberi', 'Bölümünü seç, sana açık kurumları gör ve tercih listeni hazırla.'],
   hazir: ['Başvuruya hazır mısın?', 'Kamu alımına başvurmadan önce puanını, diplomanı ve belgelerini kontrol et.'],
   sahte: ['Bu ilan sahte mi?', 'Sahte kamu ilanı nasıl anlaşılır? Gelen linkin resmî adres olup olmadığını kontrol et.'],
+  blog: ['Blog: KPSS ve kamu alımları hakkında yazılar', 'KPSS puan türleri, KPSS\'siz işçi alımı, sözleşmeli ve kadrolu memurluk hakkında kısa, kaynaklı yazılar.'],
   hakkimizda: ['Hakkımızda', 'Memur Alarmı, kamu personel alım ilanlarını toplayan bağımsız bir sitedir.'], sss: ['Sık sorulan sorular', 'Memur Alarmı hakkında sık sorulan sorular.'], iletisim: ['İletişim', 'Memur Alarmı iletişim.'],
   profil: ['Profilim', 'Öğrenimine, puanına ve iline uyan ilanları gör. Üyelik yok.'], takip: ['Takibim', 'Takip ettiğin ilanlar ve başvuruların.'], oneri: ['Sana önerilenler', 'Tercih önerileri.'], kurumlar: ['Kurumlar', 'Tercih rehberindeki kurumlar.'], kurum: ['Kurum', 'Tercih rehberi, kurum bilgisi.'], tercihlerim: ['Tercihlerim', 'KPSS tercih listen.'],
 };
 export const SAYFALAR = Object.keys(ADLAR).map((s) => ({ s, yol: Y(s), kisisel: ['profil', 'takip', 'oneri', 'kurumlar', 'kurum', 'tercihlerim'].includes(s) }));
 export function bilgi(s, id) {
+  const yz = s === 'yazi' && YZ?.find((y) => y.id === id); if (yz) return [`${yz.baslik} | Memur Alarmı`, yz.ozet];
   const i = s === 'ilan' && (bul(id) || K.arsiv[id]);
   if (i) return [`${i.kurum} ${S(i.kadro)} kişilik alım: ${i.unvan} | Memur Alarmı`, `${i.iptal ? 'İptal edildi. ' : ''}Son gün ${tarih(i.son)}, ${saat(i.son)}. ${i.seviye.join(', ')}. ${kpssYok(i) ? "KPSS'siz" : 'KPSS ' + i.kpss}. Şartlar, kadro dağılımı ve resmî ilan linki.`];
   const [ad, oz] = ADLAR[s] || ['Sayfa bulunamadı', 'Aradığın sayfa yok.'];
@@ -249,8 +263,8 @@ export function bilgi(s, id) {
 }
 // Adresten ekranı bulur; bilinmeyen adreste null döner, hazır gelen 404 sayfası kalır.
 function yer() {
-  const p = location.pathname.replace(/(.)\/$/, '$1'), m = /^\/ilan\/([a-zA-Z0-9-]+)$/.exec(p), x = SAYFALAR.find((y) => y.yol === p);
-  return m ? ['ilan', m[1]] : x ? [x.s, x.s === 'kurum' ? new URLSearchParams(location.search).get('k') || '' : ''] : null;
+  const p = location.pathname.replace(/(.)\/$/, '$1'), m = /^\/(ilan|blog)\/([a-zA-Z0-9-]+)$/.exec(p), x = SAYFALAR.find((y) => y.yol === p);
+  return m ? [m[1] === 'blog' ? 'yazi' : 'ilan', m[2]] : x ? [x.s, x.s === 'kurum' ? new URLSearchParams(location.search).get('k') || '' : ''] : null;
 }
 function git(yol) { history.pushState(null, '', yol); menu(false); U.hepsi = false; U.bilgi = ''; ciz(); scrollTo(0, 0); }
 function ciz() {
@@ -261,6 +275,8 @@ function ciz() {
   const [s, id] = ye; rozet(s);
   // Listeden kalkan ilanın hazır sayfası olduğu gibi kalır.
   if (s === 'ilan' && !bul(id) && !K.arsiv[id] && ciz.son === undefined) return;
+  // Blog sayfası hazır gelir; yazılar inene kadar yerinde kalır.
+  if ((s === 'blog' || s === 'yazi') && !YZ && ciz.son === undefined) { yaziYukle(); return; }
   document.title = bilgi(s, id)[0];
   const o = document.activeElement, kim = o?.id, sec = kim && o.type !== 'url' && 'selectionStart' in o ? o.selectionStart : null, x = $('ser')?.scrollLeft, ac = [...document.querySelectorAll('#g details')].map((d) => d.open);
   const a = o?.dataset?.a; $('g').innerHTML = S_[s](id);
@@ -272,7 +288,7 @@ function ciz() {
 }
 function rozet(s) {
   const n = V.ilanlar.filter((i) => K.takip.includes(i.id) && durum(i).k !== 'bitti').length; $('roz').textContent = n; $('roz').hidden = !n;
-  const sek = { ilan: 'ilanlar', yeni: 'ilanlar', beklenen: 'araclar', tercih: 'araclar', rehber: 'araclar', oneri: 'araclar', kurumlar: 'araclar', kurum: 'araclar', tercihlerim: 'araclar', puanlar: 'araclar', hazir: 'araclar', sahte: 'araclar' }[s] || s;
+  const sek = { ilan: 'ilanlar', yeni: 'ilanlar', beklenen: 'araclar', tercih: 'araclar', rehber: 'araclar', oneri: 'araclar', kurumlar: 'araclar', kurum: 'araclar', tercihlerim: 'araclar', puanlar: 'araclar', hazir: 'araclar', sahte: 'araclar', yazi: 'blog' }[s] || s;
   document.querySelectorAll('.ust nav a').forEach((l) => (l.getAttribute('href') === Y(sek) ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current')));
 }
 const menu = (a) => { $('ust').classList.toggle('ac', a); $('mn').setAttribute('aria-expanded', a); };
@@ -301,7 +317,7 @@ function izleHepsi() { const x = izle(K, V.ilanlar); if (x) kaydet(x); }
 // Yayından önce: verilen listelerle bir ekranın HTML'ini döndürür (yap.mjs).
 export function onceden(veri, s, id = '') {
   V = Q.denetle(veri.ilanlar); TV = Q.takvimDenetle(veri.takvim); D = Q.duyuruDenetle(veri.duyuru); K = { ...BOS, arsiv: veri.arsiv || {} };
-  PU = puanDenetle(veri.puanlar); TR = { ...veri.tercih, uk: veri.tercih.unvan.map(kucuk), kk: veri.tercih.kurum.map(kucuk) }; R = veri.rehber ? rehberDenetle(veri.rehber) : null;
+  PU = puanDenetle(veri.puanlar); TR = { ...veri.tercih, uk: veri.tercih.unvan.map(kucuk), kk: veri.tercih.kurum.map(kucuk) }; R = veri.rehber ? rehberDenetle(veri.rehber) : null; YZ = yaziDenetle(veri.yazilar);
   return S_[s](id);
 }
 
@@ -312,7 +328,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', ciz);
 document.addEventListener('click', (e) => {
   const l = e.target.closest('a[href^="/"]');
   if (!l || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button || l.target || l.dataset.a || !V) return;
-  const p = new URL(l.href).pathname; if (p.startsWith('/ilan/') ? !bul(p.slice(6)) : !SAYFALAR.some((x) => x.yol === p)) return; // gerisini tarayıcı açar
+  const p = new URL(l.href).pathname; if (p.startsWith('/ilan/') ? !bul(p.slice(6)) : p.startsWith('/blog/') ? !YZ?.some((y) => '/blog/' + y.id === p) : !SAYFALAR.some((x) => x.yol === p)) return; // gerisini tarayıcı açar
   e.preventDefault(); git(l.getAttribute('href'));
 });
 document.addEventListener('click', (e) => {
