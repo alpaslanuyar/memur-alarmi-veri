@@ -13,7 +13,7 @@ const KOK = fileURLToPath(new URL('..', import.meta.url));
 const E = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const KABUK = readFileSync(KOK + 'site/kabuk.html', 'utf8');
 
-let A = aramaOku(null), ADRES = ESKI; // yap() doldurur
+let A = aramaOku(null), ADRES = ESKI, UY = false; // yap() doldurur
 // Sayfanın ne olduğunu arama motoruna anlatan veri. Yalnız sayfada yazan bilgiler girer. "<" kaçırılır, yazı betik olarak çalışamaz.
 const ld = (...x) => x.filter(Boolean).map((v) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...v }).replace(/</g, '\\u003c')}</script>`).join('');
 const YAYIN = () => ({ '@type': 'Organization', name: 'Memur Alarmı', url: ADRES + '/', logo: ADRES + '/s/simge.png' });
@@ -24,7 +24,7 @@ const yazi = (y, u) => ({ '@type': 'BlogPosting', headline: y.baslik, descriptio
 function sayfa(yol, [ad, ozet], icerik, aranmaz, veri = '') {
   const url = E(ADRES + yol);
   return `<!DOCTYPE html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="tr"${UY ? ' data-uyelik="1"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>${E(ad)}</title><meta name="description" content="${E(ozet)}">${metalar(A, aranmaz)}${acikMi(A) && !aranmaz ? `<link rel="canonical" href="${url}">` : ''}${yol === '/' ? dogrulama(A) : ''}
 <meta property="og:type" content="website"><meta property="og:site_name" content="Memur Alarmı"><meta property="og:locale" content="tr_TR"><meta property="og:title" content="${E(ad)}"><meta property="og:description" content="${E(ozet)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${ADRES}/s/paylas.png">
@@ -35,9 +35,9 @@ ${veri}</head><body>${KABUK.replace('{{ICERIK}}', () => icerik)}<script type="mo
 
 export function yap(hedef, kok = KOK) {
   const oku = (f) => JSON.parse(readFileSync(kok + f, 'utf8')), ilanlar = oku('ilanlar.json'), arsiv = oku('arsiv.json').ilanlar;
-  A = aramaOku(existsSync(kok + 'ayar.json') ? oku('ayar.json') : null); ADRES = A.adres || ESKI;
+  const ayar = existsSync(kok + 'ayar.json') ? oku('ayar.json') : null; A = aramaOku(ayar); UY = ayar?.uyelik === true; ADRES = A.adres || ESKI;
   const reh = ilanlar.ilanlar.find((i) => i.rehber === true && existsSync(`${kok}rehber/${i.id}.json`));
-  const veri = { adres: ADRES, ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), osym: existsSync(kok + 'osym.json') ? oku('osym.json') : null, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), harita: oku('site/dosya/harita.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
+  const veri = { adres: ADRES, uyelik: UY, ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), osym: existsSync(kok + 'osym.json') ? oku('osym.json') : null, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), harita: oku('site/dosya/harita.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
   for (const x of ['/ilan', '/blog', '/alim']) mkdirSync(hedef + x, { recursive: true });
   const yaz = (f, x) => writeFileSync(`${hedef}/${f}`, x), simdi = Date.now(), hepsi = [...ilanlar.ilanlar, ...arsiv];
   const harita = []; // [yol, son değişiklik, içerik özeti] arama motorlarına verilecek sayfalar

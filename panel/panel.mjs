@@ -4,7 +4,8 @@
 //   GITHUB_ANAHTAR  yalnızca bu depo için, "Contents" ve "Actions" Read and write izinli GitHub anahtarı
 // Siteye reklam ya da başka bir dış betik eklenmeden önce panel ayrı bir alt adrese (panel.alanadi) taşınmalı: aynı adresteki betik açık oturumu kullanabilir.
 import { adDuzelt, esit, sifreUygun } from './uyeler.mjs';
-import { aramaYaz, ayarYaz, bildirimYaz, Hata, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
+import { googleVar } from './uye.mjs';
+import { aramaYaz, ayarYaz, bildirimYaz, Hata, ilanYaz, iptalYaz, uyelikAc, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
 
 const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/';
 const GENEL = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
@@ -43,7 +44,15 @@ const sessiz = (g) => (g.bildir === true ? '' : ' [sessiz]'); // bildir.yml bu i
 // Her iş panelde "Son işlemler"e yazılacak bir cümle döndürür. uye: uyeler.mjs, b: { ad, rol }.
 const YON = ['yonetici'], HERKES = ['yonetici', 'editor'];
 const kisi = (ne, yazi) => async ({ uye, g, b, t }) => { const c = await uye[ne](g, ne === 'sil' ? b.ad : t); if (c.hata) throw new Hata(c.hata); return { c, is: yazi(c.ad) }; };
+const uyeIs = (ne, yazi) => async ({ site, g, b, t }) => { const c = await site(ne, g, b.ad, t); if (c.hata) throw new Hata(c.hata); return { c, is: yazi(c, g) }; };
 const ISLER = {
+  '/panel/api/odeme': [YON, uyeIs('onay', (c, g) => (g.geldi === true ? `${c.ad} için ödemeyi onayladı, ${g.sayi} hak verdi` : `${c.ad} için ödeme gelmedi dedi`))],
+  '/panel/api/uye-hak': [YON, uyeIs('hak', (c) => `${c.ad} için kalan hakkı ${c.hak} yaptı`)],
+  '/panel/api/uyelik-ayar': [YON, uyeIs('ayarYaz', () => 'paketleri ve havale bilgilerini değiştirdi')],
+  '/panel/api/uyelik-ac': [YON, async ({ gh, env, g }) => {
+    if (g.ac === true && !googleVar(env)) throw new Hata('Önce Google giriş anahtarlarını Cloudflare’e gir.');
+    const ayar = await kaydet(gh, (v) => uyelikAc(v, g), (x) => `Panel: site üyeliği ${x.uyelik ? 'açıldı' : 'kapatıldı'}`, 'ayar.json', (v) => JSON.stringify(v) + '\n'); return { c: { ayar }, is: `site üyeliğini ${ayar.uyelik ? 'açtı' : 'kapattı'}` };
+  }],
   '/panel/api/ilan': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
   '/panel/api/iptal': [HERKES, async ({ gh, g }) => { const ilan = await kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`); return { c: { ilan }, is: `${ilan.kurum} ilanını ${g.iptal ? 'iptal etti' : 'yeniden açtı'}` }; }],
   '/panel/api/yazi': [HERKES, async ({ gh, g }) => { const yazi = await kaydet(gh, (v) => yaziYaz(v, g), (y) => `Panel: blog yazısı ${g.id ? 'düzenlendi' : 'eklendi'}, ${y.id}`, 'yazilar.json', yazilariYaz); return { c: { yazi }, is: `"${yazi.baslik}" yazısını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
@@ -75,7 +84,8 @@ const cerez = (deger, sure) => `${CEREZ}=${deger}; Path=/panel; Max-Age=${sure};
 
 const sayfa = (html, csp, status = 200, ek = {}) => new Response(html, { status, headers: { ...GENEL, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; ${csp}`, ...ek } });
 // html: { sayfa, giris }, uye: kullanıcı defteri; ikisini de isci.mjs verir.
-export async function panel(istek, env, html, uye, t = Date.now()) {
+// site: üyelik işlerini yapan işlev (uyelik.mjs).
+export async function panel(istek, env, html, uye, t = Date.now(), site = null) {
   const u = new URL(istek.url), yol = u.pathname.replace(/\/$/, ''), sifre = env.PANEL_SIFRE, api = yol.startsWith('/panel/api/');
   const giris = (m, status) => sayfa(html.giris.replace('{{HATA}}', () => m), "form-action 'self'", status), git = (c) => new Response(null, { status: 303, headers: { ...GENEL, location: '/panel', 'set-cookie': c } });
   if (!sifreUygun(sifre)) return api ? json({ hata: 'Panel kapalı.' }, 403) : giris(sifre ? 'Panel kapalı: PANEL_SIFRE en az 16 karakter olmalı, içinde harf ve rakam bulunmalı.' : 'Panel kapalı: Cloudflare’de PANEL_SIFRE henüz girilmemiş.', 403);
@@ -95,13 +105,14 @@ export async function panel(istek, env, html, uye, t = Date.now()) {
     if (istek.method === 'GET') {
       if (yol === '/panel') { const n = crypto.randomUUID(); return sayfa(html.sayfa.replaceAll('{{N}}', n), `script-src 'nonce-${n}' ${u.origin}/s/; connect-src 'self'; form-action 'none'`); }
       if (yol === '/panel/api/veri') return json({ ...(await veri(github(env))), ben: b });
+      if (yol === '/panel/api/uyelik' && b.rol === 'yonetici') return json({ ...(await site('panel')), google: googleVar(env) });
       if (yol === '/panel/api/kisiler' && b.rol === 'yonetici') return json(await uye.liste());
     }
     const is = istek.method === 'POST' && ISLER[yol];
     if (!is) return json({ hata: 'Böyle bir sayfa yok.' }, 404);
     if (!is[0].includes(b.rol)) return json({ hata: 'Bu işi yalnızca yönetici yapabilir.' }, 403);
     const g = istek.headers.get('content-type')?.startsWith('application/json') ? await istek.json().catch(() => null) : null; if (!g || typeof g !== 'object') return json({ hata: 'Boş istek.' }, 400);
-    const { c, is: yazi } = await is[1]({ gh: github(env), uye, g, b, t });
+    const { c, is: yazi } = await is[1]({ gh: github(env), env, uye, site, g, b, t });
     await uye.yaz(b.ad, yazi, t).catch((e) => console.error(e)); // iş bitti, kayıt tutulamazsa da sonuç bozulmaz
     return json({ tamam: true, ...c });
   } catch (e) {

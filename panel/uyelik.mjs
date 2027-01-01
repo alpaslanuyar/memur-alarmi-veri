@@ -15,11 +15,15 @@ const kodUret = () => { let s = ''; while (s.length < 5) for (const b of crypto.
 export class UyeDefteri {
   constructor(d) { this.d = d; }
   async ayar() { return { ...AYAR, ...(await this.d.get('uyelik-ayar')) }; }
-  async #odemeler(id) { return [...(await this.d.list({ prefix: 'o:' })).values()].filter((o) => !id || o.id === id).sort((a, b) => b.t - a.t); }
+  // Üyenin kendi ödemeleri kaydındaki kodlardan bulunur; bütün ödemeler yalnızca panelde okunur.
+  async #odemeler(id) {
+    if (!id) return [...(await this.d.list({ prefix: 'o:' })).values()].sort((a, b) => b.t - a.t);
+    const l = []; for (const k of (await this.d.get('m:' + id))?.kodlar ?? []) { const o = await this.d.get('o:' + k); if (o) l.push(o); } return l.sort((a, b) => b.t - a.t);
+  }
   // Google'ın doğruladığı kimlikle gelinir. İlk girişte ücretsiz hak bir kez verilir; hesabını silip yeniden açana tekrar verilmez.
   async giris({ id, ad, eposta }, t) {
     const e = await this.d.get('m:' + id);
-    const m = e ?? { id, t, hak: (await this.d.get('z:' + (await ozet(id)))) ? 0 : (await this.ayar()).hediye, liste: [], odenen: 0 };
+    const m = e ?? { id, t, hak: (await this.d.get('z:' + (await ozet(id)))) ? 0 : (await this.ayar()).hediye, liste: [], odenen: 0, kodlar: [] };
     await this.d.put('m:' + id, { ...m, ad: duz(ad, 80), eposta: duz(eposta, 120), giris: t }); return this.ben(id);
   }
   // Üyenin kendi göreceği her şey. Havale bilgisi yalnızca giriş yapana verilir.
@@ -40,8 +44,9 @@ export class UyeDefteri {
   async odemeAc(id, { hak }, t) {
     const a = await this.ayar(); if (!(await this.d.get('m:' + id))) return { hata: 'Önce giriş yap.' }; if (!a.acik) return { hata: 'Hak satışı şu an kapalı.' };
     const p = a.paketler.find((x) => x.hak === hak); if (!p) return { hata: 'Bu paket değişmiş. Yeniden seç.' };
-    const e = (await this.#odemeler(id)).find((o) => o.durum === 'acik' || o.durum === 'bekliyor');
-    if (!e) { let kod; do kod = kodUret(); while (await this.d.get('o:' + kod)); await this.d.put('o:' + kod, { kod, id, tutar: p.fiyat, paket: p.hak, t, durum: 'acik' }); }
+    const l = await this.#odemeler(id), e = l.find((o) => o.durum === 'acik' || o.durum === 'bekliyor');
+    if (!e && l.filter((o) => o.durum === 'yok' && t - o.t < 864e5).length >= 3) return { hata: 'Bugün çok fazla bildirim yaptın. Yarın yeniden dene.' };
+    if (!e) { let kod; do kod = kodUret(); while (await this.d.get('o:' + kod)); await this.d.put('o:' + kod, { kod, id, tutar: p.fiyat, paket: p.hak, t, durum: 'acik' }); const m = await this.d.get('m:' + id); await this.d.put('m:' + id, { ...m, kodlar: [kod, ...(m.kodlar ?? [])].slice(0, 50) }); }
     else if (e.durum === 'acik') await this.d.put('o:' + e.kod, { ...e, tutar: p.fiyat, paket: p.hak });
     return this.ben(id);
   }

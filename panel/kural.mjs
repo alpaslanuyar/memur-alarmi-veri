@@ -85,6 +85,8 @@ export function yaziYaz(v, g, simdi = Date.now()) {
 }
 // Günlük yazıyı hazırlayan zamanlanmış görev çalışmadan önce bu ayara bakar.
 export const ayarYaz = (v, { yapayBlog }) => (typeof yapayBlog !== 'boolean' ? dur('Ayar hatalı.') : { v: { ...v, yapayBlog }, i: { yapayBlog } });
+// Site üyeliği. Açılınca tercih robotu giriş ister; Google anahtarı yoksa panel.mjs açtırmaz.
+export const uyelikAc = (v, { ac }) => (typeof ac !== 'boolean' ? dur('Ayar hatalı.') : { v: { ...v, uyelik: ac }, i: { uyelik: ac } });
 // Arama motorları. Alan adı olmadan hiçbiri açılmaz (arama.mjs). anahtar, Bing ve Yandex'e sayfa bildirirken kullanılır, bir kez üretilir.
 export function aramaYaz(v, g) {
   const ham = String(g.adres ?? '').trim(), adres = adresDuzelt(ham), kod = {};
