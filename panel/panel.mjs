@@ -4,7 +4,7 @@
 //   GITHUB_ANAHTAR  yalnızca bu depo için, "Contents" ve "Actions" Read and write izinli GitHub anahtarı
 // Siteye reklam ya da başka bir dış betik eklenmeden önce panel ayrı bir alt adrese (panel.alanadi) taşınmalı: aynı adresteki betik açık oturumu kullanabilir.
 import { adDuzelt, esit, sifreUygun } from './uyeler.mjs';
-import { ayarYaz, bildirimYaz, Hata, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
+import { aramaYaz, ayarYaz, bildirimYaz, Hata, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
 
 const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/';
 const GENEL = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
@@ -49,6 +49,7 @@ const ISLER = {
   '/panel/api/yazi': [HERKES, async ({ gh, g }) => { const yazi = await kaydet(gh, (v) => yaziYaz(v, g), (y) => `Panel: blog yazısı ${g.id ? 'düzenlendi' : 'eklendi'}, ${y.id}`, 'yazilar.json', yazilariYaz); return { c: { yazi }, is: `"${yazi.baslik}" yazısını ${g.id ? 'düzenledi' : 'ekledi'}` }; }],
   '/panel/api/yazi-sil': [HERKES, async ({ gh, g }) => { const yazi = await kaydet(gh, (v) => yaziSil(v, g), (y) => `Panel: blog yazısı silindi, ${y.id}`, 'yazilar.json', yazilariYaz); return { c: { silinen: yazi.id }, is: `"${yazi.baslik}" yazısını sildi` }; }],
   '/panel/api/ayar': [YON, async ({ gh, g }) => { const ayar = await kaydet(gh, (v) => ayarYaz(v, g), (x) => `Panel: yapay zekâ blogu ${x.yapayBlog ? 'açıldı' : 'kapatıldı'}`, 'ayar.json', (v) => JSON.stringify(v) + '\n'); return { c: { ayar }, is: `yapay zekâ blogunu ${ayar.yapayBlog ? 'açtı' : 'kapattı'}` }; }],
+  '/panel/api/arama': [YON, async ({ gh, g }) => { const ad = { google: 'Google', bing: 'Bing', yandex: 'Yandex', yapay: 'yapay zekâ aramaları' }, acik = (x) => Object.keys(ad).filter((k) => x[k]).map((k) => ad[k]).join(', ') || 'hepsi kapalı'; const arama = await kaydet(gh, (v) => aramaYaz(v, g), (x) => `Panel: arama motorları, ${acik(x)}`, 'ayar.json', (v) => JSON.stringify(v) + '\n'); return { c: { arama }, is: `arama motoru ayarını değiştirdi: ${acik(arama)}` }; }],
   '/panel/api/bildirim': [YON, async ({ gh, g }) => {
     const m = bildirimYaz(g), r = await gh('actions/workflows/bildir.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: m }) });
     if (!r.ok) throw new Error(`GitHub bildirim: HTTP ${r.status}`);

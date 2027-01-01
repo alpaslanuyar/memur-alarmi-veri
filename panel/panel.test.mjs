@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { ayarYaz, bildirimYaz, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
+import { aramaYaz, ayarYaz, bildirimYaz, ilanYaz, iptalYaz, yaz, yazilariYaz, yaziSil, yaziYaz } from './kural.mjs';
 import { panel } from './panel.mjs';
 import { Defter, sifreUret, sifreUygun } from './uyeler.mjs';
 

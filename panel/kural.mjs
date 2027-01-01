@@ -1,6 +1,7 @@
 // Panelden gelen ilanı denetleyip listeye işler. Ağ yok, yalnızca veri; kontrol.py ve uygulamanın kurallarıyla aynı sonucu verir.
 import { denetle, ILLER, izinliLink, resmiLink } from '../site/dosya/kural/kural.js';
 import { KONULAR, kotuLink, yaziGecerli } from '../site/dosya/yazi.js';
+import { adresDuzelt, aramaOku, kodDuzelt, MOTOR } from '../site/arama.mjs';
 
 export const SEVIYE = ['İlköğretim', 'Lise', 'Önlisans', 'Lisans'];
 export const KIME = ['herkes', 'ilkogretim', 'lise', 'onlisans', 'lisans'];
@@ -84,6 +85,16 @@ export function yaziYaz(v, g, simdi = Date.now()) {
 }
 // Günlük yazıyı hazırlayan zamanlanmış görev çalışmadan önce bu ayara bakar.
 export const ayarYaz = (v, { yapayBlog }) => (typeof yapayBlog !== 'boolean' ? dur('Ayar hatalı.') : { v: { ...v, yapayBlog }, i: { yapayBlog } });
+// Arama motorları. Alan adı olmadan hiçbiri açılmaz (arama.mjs). anahtar, Bing ve Yandex'e sayfa bildirirken kullanılır, bir kez üretilir.
+export function aramaYaz(v, g) {
+  const ham = String(g.adres ?? '').trim(), adres = adresDuzelt(ham), kod = {};
+  if (ham && !adres) dur('Alan adını memuralarmi.com gibi yaz. Ücretsiz workers.dev adresi kullanılamaz.');
+  for (const k of ['google', 'bing', 'yandex']) { const x = kodDuzelt(g.kod?.[k]); if (x === null) dur('Doğrulama kodunda yalnızca harf, rakam ve tire olabilir.'); kod[k] = x; }
+  if (MOTOR.some((k) => typeof g[k] !== 'boolean')) dur('Ayar hatalı.');
+  if (!adres && MOTOR.some((k) => g[k])) dur('Önce alan adını yaz. Alan adı olmadan arama motorları açılamaz.');
+  const arama = { adres, ...Object.fromEntries(MOTOR.map((k) => [k, g[k]])), kod, anahtar: aramaOku(v).anahtar || crypto.randomUUID().replace(/-/g, '') };
+  return { v: { ...v, arama }, i: arama };
+}
 export function yaziSil(v, { id }) {
   const y = v.yazilar.find((x) => x.id === id) ?? dur('Bu yazı listede yok, sayfayı yenile.');
   return { v: { yazilar: v.yazilar.filter((x) => x !== y) }, i: y };

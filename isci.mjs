@@ -1,6 +1,7 @@
 // Cloudflare Worker girişi (wrangler.jsonc). Siteyi ve listeleri Cloudflare dosya olarak dağıtır; buraya yalnızca /panel ve zamanlayıcı gelir.
 import { DurableObject } from 'cloudflare:workers';
 import yedek from './yedek.mjs';
+import { haberVer } from './indexnow.mjs';
 import { panel } from './panel/panel.mjs';
 import { Defter } from './panel/uyeler.mjs';
 import sayfa from './panel/sayfa.html';
@@ -18,8 +19,16 @@ export class Uyeler extends DurableObject {
   sil(...x) { return this.#d.sil(...x); }
   yaz(...x) { return this.#d.yaz(...x); }
   liste() { return this.#d.liste(); }
+  // Bing ve Yandex'e en son bildirilen sayfalar. Kullanıcı kayıtlarından ayrı durur ("ara:").
+  aramaOku(m) { return this.ctx.storage.get('ara:' + m); }
+  aramaYaz(m, v) { return this.ctx.storage.put('ara:' + m, v); }
 }
 export default {
-  scheduled: yedek.scheduled,
+  // Arama motoru bildirimi başarısız olursa robotu uyandırma işi etkilenmez; hata Cloudflare kaydında görünür.
+  async scheduled(o, env, c) {
+    const u = env.UYELER.get(env.UYELER.idFromName('ana'));
+    c.waitUntil(haberVer(() => env.ASSETS.fetch('https://site/indexnow.json'), { oku: (m) => u.aramaOku(m), yaz: (m, v) => u.aramaYaz(m, v) }).then(console.log, (e) => console.error('Arama motoru bildirimi:', e)));
+    await yedek.scheduled(o, env);
+  },
   fetch: (istek, env) => (/^\/panel(\/|$)/.test(new URL(istek.url).pathname) ? panel(istek, env, { sayfa, giris }, env.UYELER.get(env.UYELER.idFromName('ana'))) : yedek.fetch()),
 };

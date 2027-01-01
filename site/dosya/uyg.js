@@ -55,6 +55,21 @@ const SITE = [['Buradan başvuru yapabilir miyim?', 'Hayır. Başvuru, ilanda ya
 const sonucSerit = () => { const l = Q.tazeSonuc(O); return l.length ? `<div class="ic gen"><a class="yen ss" href="/takvim"><b>${I('check')}</b><div><h3>${l.length > 1 ? `${l.length} ÖSYM sonucu açıklandı` : l[0].tur === 'yerlestirme' ? 'Tercih sonucu açıklandı' : 'Sınav sonucu açıklandı'}</h3><p>${E(l.map((x) => x.ad).join(', '))}</p></div>${I('chevron-right')}</a></div>` : ''; };
 const sonucKart = () => { const l = (O?.sonuclar || []).slice(0, 3), t = new Set(Q.tazeSonuc(O).map((x) => x.id)); return l.length ? `<div class="kr"><h2>Açıklanan ÖSYM sonuçları</h2>${l.map((x) => `<div class="sr2"><div><h3><a href="${L(x.url)}" target="_blank" rel="noopener">${E(Q.sonucAdi(x))}</a></h3><p>${x.ek ? E(x.ek) + '. ' : ''}${kisaTarih(x.tarih, x.tarih)} günü açıklandı</p></div>${t.has(x.id) ? '<span class="et" style="margin:0">Yeni</span>' : ''}</div>`).join('')}<p style="margin-top:12px"><a class="dg" href="https://sonuc.osym.gov.tr/" target="_blank" rel="noopener">Sonucumu gör</a></p><p class="gr" style="margin-top:8px"><small>ÖSYM'nin kendi sayfası açılır. Aday şifreni yalnız orada yaz.</small></p></div>` : ''; };
 
+// ---- Tek konulu listeler. Başlıklar insanların aramada yazdığı gibidir.
+const yil = () => tarih(Date.now()).slice(-4);
+const PUAN = '<a href="/blog/kpss-p3-p93-p94-ne-demek">P3, P93 ve P94 ne demek?</a>', BSV = '<a href="/sss">Başvuru adımlarına bak</a>';
+export const ALIM = {
+  'lise-mezunu-memur-alimi': { ad: 'Lise mezunu memur alımı', f: (i) => !iskurMu(i) && i.seviye.includes('Lise'), yazi: 'Burada lise mezunlarının başvurabildiği memur ve sözleşmeli personel ilanları var. Çoğunda KPSS P94 puanına bakılır, askerî alımlarda puan istenmeyebilir.', soru: [['Lise mezunu hangi KPSS puanıyla başvurur?', `Ortaöğretim sınavının P94 puanıyla. ${PUAN}`], ['Üniversite mezunu lise kadrosuna başvurabilir mi?', 'İlana göre değişir. Bazı alımlarda yalnız ilanda yazan düzeyin mezunları kabul edilir, üst mezun elenir. Kesin kural ilanın kendi metnindedir.']] },
+  'onlisans-mezunu-memur-alimi': { ad: 'Önlisans mezunu memur alımı', f: (i) => !iskurMu(i) && i.seviye.includes('Önlisans'), yazi: 'Burada iki yıllık bölüm mezunlarının başvurabildiği memur ve sözleşmeli personel ilanları var. Çoğunda KPSS P93 puanına ve bölümüne bakılır.', soru: [['Önlisans mezunu hangi KPSS puanıyla başvurur?', `Önlisans sınavının P93 puanıyla. ${PUAN}`], ['Bölümüm ilanda yazmıyorsa başvurabilir miyim?', 'Kadro "herhangi bir önlisans programı" demiyorsa başvurun elenebilir. Profilini doldurursan her ilanda bölümünü karşılaştırırız.']] },
+  'lisans-mezunu-memur-alimi': { ad: 'Lisans mezunu memur alımı', f: (i) => !iskurMu(i) && i.seviye.includes('Lisans'), yazi: 'Burada dört yıllık bölüm mezunlarının başvurabildiği memur, uzman yardımcısı ve sözleşmeli personel ilanları var. B grubu kadrolarda KPSS P3 puanına bakılır, uzman ve müfettiş yardımcılığında alan puanı istenir.', soru: [['P3 ile hangi kadrolara başvurulur?', `Memur, sözleşmeli personel, mühendis gibi B grubu kadrolara. ${PUAN}`], ['Uzman yardımcılığı için ne gerekir?', 'Çoğunda A Grubu KPSS puanı, bazılarında yabancı dil puanı, ardından kurumun kendi yazılı ve sözlü sınavı vardır.']] },
+  'belediye-memur-alimi': { ad: 'Belediye memur alımı', f: (i) => !iskurMu(i) && /belediye/.test(kucuk(i.kurum)), yazi: 'Burada belediyelerin açtığı zabıta, itfaiye eri, mühendis, mimar ve memur ilanları var. Belediyeler kendi sınavını yapar, başvuru çoğu zaman belediyeye şahsen ya da postayla olur.', soru: [['Belediyeye başvuru nasıl yapılır?', `Başvuru formu belediyenin sitesinden alınır, belgelerle birlikte teslim edilir. ${BSV}`], ['Belediye memurluğunda sözlü sınav var mı?', 'Evet. KPSS sıralamasına girenler sözlü sınava, zabıta ve itfaiyede ayrıca uygulamalı sınava çağrılır.']] },
+  'guvenlik-gorevlisi-alimi': { ad: 'Kamu güvenlik görevlisi alımı', f: (i) => Q.guvenlikIlani(i).length > 0, yazi: 'Burada üniversitelerin ve kamu kurumlarının koruma ve güvenlik görevlisi ilanları var. Geçerli özel güvenlik kimlik kartı istenir, çoğunda boy ve kilo şartı da vardır.', soru: [['Silahlı kart mı silahsız kart mı gerekir?', 'İlana göre değişir. Listede hangi kartın kabul edildiği her ilanın altında yazar.'], ['Boy ve kilo şartı nasıl hesaplanır?', 'Çoğu ilanda boyunun 1 metreden fazla olan kısmı ile kilon karşılaştırılır. İlan sayfasında kendi ölçünle karşılaştırabilirsin.']] },
+  'kpss-siz-personel-alimi': { ad: "KPSS'siz kamu personeli ve işçi alımı", f: kpssYok, yazi: 'Burada KPSS puanı istemeyen kamu alımları var. Çoğu İŞKUR üzerinden açılan işçi kadrolarıdır, seçim kura ve sözlü ya da uygulamalı sınavla yapılır.', soru: [["KPSS'siz memur olunur mu?", `Memur kadrolarının çoğunda KPSS gerekir. KPSS istemeyenler genelde işçi kadroları ve askerî alımlardır. <a href="/blog/kpss-siz-kamu-isci-alimi">KPSS'siz işçi alımı nasıl işliyor?</a>`], ['Kura çekilince iş kesin mi?', 'Hayır. Kurada çıkanların belgelerine bakılır, çoğu alımda ayrıca sınav yapılır.']] },
+  'iskur-kamu-isci-alimi': { ad: 'İŞKUR kamu işçi alımı', f: iskurMu, yazi: "Burada İŞKUR'da yayımlanan kamu işçi ilanları var, özel sektör ilanları yoktur. İlanlar genelde 5 gün açık kalır ve çoğunda o il ya da ilçede oturma şartı aranır.", soru: [["İŞKUR ilanına nasıl başvurulur?", `İŞKUR e-Şube'den, Alo 170'ten ya da İŞKUR müdürlüğünden. ${BSV}`], ['Başka ilden başvurabilir miyim?', "İlan ülke genelinde açıldıysa evet. İl ya da ilçe yazıyorsa e-Devlet'teki adresin orada olmalı."]] },
+};
+export const alimListe = (id) => V.ilanlar.filter((i) => durum(i).k !== 'bitti' && !i.iptal && ALIM[id].f(i)).sort((a, b) => new Date(a.son) - new Date(b.son));
+const alimLink = (ben) => `<h2 style="margin:36px 0 12px">Türüne göre alımlar</h2><div class="cip">${Object.entries(ALIM).filter(([k]) => k !== ben).map(([k, a]) => `<a class="dg cz" href="/alim/${k}">${a.ad}</a>`).join('')}</div>`;
+
 // ---- Sayfalar
 const S_ = {
   ana() {
@@ -81,7 +96,13 @@ const S_ = {
 <div class="gunler"><p>Hangi gün kaç ilan bitiyor? Güne bas, o günün ilanlarını gör.</p><div class="ser" id="ser"><div class="cub">${Array.from({ length: 42 }, (_, k) => { const n = g[b + k] || 0, t = new Date((b + k) * 864e5); return `<button data-a="gun:${b + k}" ${n ? '' : 'disabled'} aria-pressed="${+U.gun === b + k}" aria-label="${kisaTarih(t, t)}, ${n} ilan">${n ? `<b>${n}</b>` : ''}<i style="height:${n ? 8 + n / mx * 78 : 2}px"></i><span>${t.getUTCDate()}<br>${k === 0 || t.getUTCDate() === 1 ? Q.AYLAR[t.getUTCMonth()].slice(0, 3) : ['Pz', 'Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct'][t.getUTCDay()]}</span></button>`; }).join('')}</div></div></div>
 <div class="son"><span aria-live="polite">${U.filtre === 'Bana uygun' && p.seviye ? 'Sana uyabilecek ' : ''}${S(l.length)} ilan${U.gun ? `, son günü ${kisaTarih(new Date(U.gun * 864e5), new Date(U.gun * 864e5))}` : ''}</span>${U.ara || U.il || U.gun || U.tur || U.filtre !== 'Tümü' ? '<button class="lk" data-a="temizle">Süzmeyi kaldır</button>' : ''}</div>
 ${U.filtre === 'Bana uygun' && !p.seviye ? `<div class="kr"><h2>Önce profilini doldur</h2><p>Öğrenim düzeyini, bölümünü ve puanını gir, sana uyan ilanları ayıralım.</p><p style="margin-top:12px"><a class="dg" href="/profil">Profilimi doldur</a></p></div>` : l.length ? `<div class="krt">${l.slice(0, U.kac).map(kart).join('')}</div>` : '<div class="kr"><h2>Uyan açık ilan yok</h2><p>Süzmeyi, ili veya aramayı değiştir.</p></div>'}
-${l.length > U.kac ? `<p style="text-align:center;padding-top:22px">${dg('daha', `Daha fazla göster, ${l.length - U.kac} ilan kaldı`, 'cz')}</p>` : ''}<p class="gr" style="margin-top:20px"><small>Liste ${tarih(V.guncelleme)}, ${saat(V.guncelleme)} tarihli.</small></p>`);
+${l.length > U.kac ? `<p style="text-align:center;padding-top:22px">${dg('daha', `Daha fazla göster, ${l.length - U.kac} ilan kaldı`, 'cz')}</p>` : ''}<p class="gr" style="margin-top:20px"><small>Liste ${tarih(V.guncelleme)}, ${saat(V.guncelleme)} tarihli.</small></p>${alimLink()}`);
+  },
+
+  // Aramadan gelenler için tek konulu listeler: /alim/lise-mezunu-memur-alimi
+  alim(id) {
+    const a = ALIM[id], l = alimListe(id), son = l[0], buyuk = [...l].sort((x, y) => y.kadro - x.kadro)[0];
+    return sayfa(`${basla(`${a.ad} ${yil()}`)}<div class="met" style="margin-bottom:22px"><p>${l.length ? `<b>${tarih(Date.now())} itibarıyla ${S(l.length)} açık ilan var.</b> Son günü en yakın olan <a href="/ilan/${E(son.id)}">${E(son.kurum)}</a>, ${tarih(son.son)}.${l.length > 1 ? ` En çok kişi alan <a href="/ilan/${E(buyuk.id)}">${E(buyuk.kurum)}</a>, ${S(buyuk.kadro)} kişi.` : ''}` : '<b>Şu an bu türde açık ilan yok.</b> Yeni ilan çıkınca burada görünür.'}</p><p style="margin-top:10px">${a.yazi}</p></div><div class="krt">${l.map(kart).join('')}</div><h2 style="margin:34px 0 12px">Sık karışanlar</h2><div class="met">${a.soru.map(([s, c]) => `<h3 style="margin-top:14px">${s}</h3><p>${c}</p>`).join('')}</div>${alimLink(id)}`);
   },
 
   ilan(id) {
@@ -234,7 +255,7 @@ const rehberYukle = () => yukle(`/rehber/${RI().id}.json`, (v) => { R = rehberDe
 // ---- Çizim ve olaylar
 let tm; const toast = (x) => { $('toast').textContent = x; $('toast').hidden = false; clearTimeout(tm); tm = setTimeout(() => { $('toast').hidden = true; }, 3500); };
 // ---- Adresler: /, /ilanlar, /ilan/<id>, /kurum?k=<kod> ...
-const ADRES = typeof location === 'undefined' ? 'https://memur-alarmi-veri.alpaslanuyar.workers.dev' : location.origin;
+let ADRES = typeof location === 'undefined' ? '' : location.origin; // site kurulurken onceden() verir
 const YOL = { ana: '/', rehber: '/tercih-rehberi' }, Y = (s) => YOL[s] || '/' + s;
 const ADLAR = {
   ana: ['Memur Alarmı: memur, sözleşmeli ve işçi alımı ilanları', 'Açık memur, sözleşmeli ve İŞKUR kamu işçi alımı ilanları. Son günü yakın olanlar, sana uyanlar, KPSS takvimi ve beklenen alımlar.'],
@@ -255,14 +276,15 @@ export const SAYFALAR = Object.keys(ADLAR).map((s) => ({ s, yol: Y(s), kisisel: 
 export function bilgi(s, id) {
   const yz = s === 'yazi' && YZ?.find((y) => y.id === id); if (yz) return [`${yz.baslik} | Memur Alarmı`, yz.ozet];
   const i = s === 'ilan' && (bul(id) || K.arsiv[id]);
-  if (i) return [`${i.kurum} ${S(i.kadro)} kişilik alım: ${i.unvan} | Memur Alarmı`, `${i.iptal ? 'İptal edildi. ' : ''}Son gün ${tarih(i.son)}, ${saat(i.son)}. ${i.seviye.join(', ')}. ${kpssYok(i) ? "KPSS'siz" : 'KPSS ' + i.kpss}. Şartlar, kadro dağılımı ve resmî ilan linki.`];
+  if (s === 'alim' && ALIM[id]) { const l = alimListe(id); return [`${ALIM[id].ad} ${yil()}${l.length ? `: ${l.length} açık ilan` : ''} | Memur Alarmı`, `${ALIM[id].ad} ilanları: son başvuru günleri, şartlar, kişi sayısı ve resmî ilan linkleri. Liste her gün güncellenir.`]; }
+  if (i) return [`${i.kurum} ${iskurMu(i) ? 'işçi' : 'personel'} alımı ${i.son.slice(0, 4)}: ${S(i.kadro)} kişi, ${i.unvan} | Memur Alarmı`, `${i.iptal ? 'İptal edildi. ' : ''}Son gün ${tarih(i.son)}, ${saat(i.son)}. ${i.seviye.join(', ')}. ${kpssYok(i) ? "KPSS'siz" : 'KPSS ' + i.kpss}. Şartlar, kadro dağılımı ve resmî ilan linki.`];
   const [ad, oz] = ADLAR[s] || ['Sayfa bulunamadı', 'Aradığın sayfa yok.'];
   return [s === 'ana' ? ad : ad + ' | Memur Alarmı', oz];
 }
 // Adresten ekranı bulur; bilinmeyen adreste null döner, hazır gelen 404 sayfası kalır.
 function yer() {
-  const p = location.pathname.replace(/(.)\/$/, '$1'), m = /^\/(ilan|blog)\/([a-zA-Z0-9-]+)$/.exec(p), x = SAYFALAR.find((y) => y.yol === p);
-  return m ? [m[1] === 'blog' ? 'yazi' : 'ilan', m[2]] : x ? [x.s, x.s === 'kurum' ? new URLSearchParams(location.search).get('k') || '' : ''] : null;
+  const p = location.pathname.replace(/(.)\/$/, '$1'), m = /^\/(ilan|blog|alim)\/([a-zA-Z0-9-]+)$/.exec(p), x = SAYFALAR.find((y) => y.yol === p);
+  return m ? (m[1] === 'alim' && !ALIM[m[2]] ? null : [m[1] === 'blog' ? 'yazi' : m[1], m[2]]) : x ? [x.s, x.s === 'kurum' ? new URLSearchParams(location.search).get('k') || '' : ''] : null;
 }
 function git(yol) { history.pushState(null, '', yol); menu(false); U.hepsi = false; U.bilgi = ''; ciz(); scrollTo(0, 0); }
 function ciz() {
@@ -286,7 +308,7 @@ function ciz() {
 }
 function rozet(s) {
   const n = V.ilanlar.filter((i) => K.takip.includes(i.id) && durum(i).k !== 'bitti').length; $('roz').textContent = n; $('roz').hidden = !n;
-  const sek = { ilan: 'ilanlar', yeni: 'ilanlar', beklenen: 'araclar', tercih: 'araclar', rehber: 'araclar', oneri: 'araclar', kurumlar: 'araclar', kurum: 'araclar', tercihlerim: 'araclar', puanlar: 'araclar', hazir: 'araclar', yazi: 'blog' }[s] || s;
+  const sek = { ilan: 'ilanlar', alim: 'ilanlar', yeni: 'ilanlar', beklenen: 'araclar', tercih: 'araclar', rehber: 'araclar', oneri: 'araclar', kurumlar: 'araclar', kurum: 'araclar', tercihlerim: 'araclar', puanlar: 'araclar', hazir: 'araclar', yazi: 'blog' }[s] || s;
   document.querySelectorAll('.ust nav a').forEach((l) => (l.getAttribute('href') === Y(sek) ? l.setAttribute('aria-current', 'page') : l.removeAttribute('aria-current')));
 }
 const menu = (a) => { $('ust').classList.toggle('ac', a); $('mn').setAttribute('aria-expanded', a); };
@@ -314,6 +336,7 @@ function izleHepsi() { const x = izle(K, V.ilanlar); if (x) kaydet(x); }
 
 // Yayından önce: verilen listelerle bir ekranın HTML'ini döndürür (yap.mjs).
 export function onceden(veri, s, id = '') {
+  ADRES = veri.adres || '';
   V = Q.denetle(veri.ilanlar); TV = Q.takvimDenetle(veri.takvim); D = Q.duyuruDenetle(veri.duyuru); O = Q.sonucDenetle(veri.osym); K = { ...BOS, arsiv: veri.arsiv || {} };
   PU = puanDenetle(veri.puanlar); TR = { ...veri.tercih, uk: veri.tercih.unvan.map(kucuk), kk: veri.tercih.kurum.map(kucuk) }; R = veri.rehber ? rehberDenetle(veri.rehber) : null; YZ = yaziDenetle(veri.yazilar);
   return S_[s](id);
@@ -326,7 +349,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', ciz);
 document.addEventListener('click', (e) => {
   const l = e.target.closest('a[href^="/"]');
   if (!l || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button || l.target || l.dataset.a || !V) return;
-  const p = new URL(l.href).pathname; if (p.startsWith('/ilan/') ? !bul(p.slice(6)) : p.startsWith('/blog/') ? !YZ?.some((y) => '/blog/' + y.id === p) : !SAYFALAR.some((x) => x.yol === p)) return; // gerisini tarayıcı açar
+  const p = new URL(l.href).pathname; if (p.startsWith('/ilan/') ? !bul(p.slice(6)) : p.startsWith('/alim/') ? !ALIM[p.slice(6)] : p.startsWith('/blog/') ? !YZ?.some((y) => '/blog/' + y.id === p) : !SAYFALAR.some((x) => x.yol === p)) return; // gerisini tarayıcı açar
   e.preventDefault(); git(l.getAttribute('href'));
 });
 document.addEventListener('click', (e) => {

@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./yayin", "not_found_handling": "404-page", "run_worker_first": ["/panel", "/panel/*"] },
+  "assets": { "binding": "ASSETS", "directory": "./yayin", "not_found_handling": "404-page", "run_worker_first": ["/panel", "/panel/*"] },
   // Panel kullanıcıları. "migrations" satırı silinmez ve değiştirilmez.
   "durable_objects": { "bindings": [{ "name": "UYELER", "class_name": "Uyeler" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Uyeler"] }],
