@@ -27,7 +27,7 @@ function sayfa(yol, [ad, ozet], icerik, aranmaz) {
 export function yap(hedef, kok = KOK) {
   const oku = (f) => JSON.parse(readFileSync(kok + f, 'utf8')), ilanlar = oku('ilanlar.json'), arsiv = oku('arsiv.json').ilanlar;
   const reh = ilanlar.ilanlar.find((i) => i.rehber === true && existsSync(`${kok}rehber/${i.id}.json`));
-  const veri = { ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
+  const veri = { ilanlar, takvim: oku('takvim.json'), duyuru: oku('duyuru.json'), osym: existsSync(kok + 'osym.json') ? oku('osym.json') : null, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), yazilar: oku('yazilar.json'), rehber: reh && oku(`rehber/${reh.id}.json`), arsiv: Object.fromEntries(arsiv.map((i) => [i.id, i])) };
   for (const x of ['/ilan', '/blog']) mkdirSync(hedef + x, { recursive: true });
   const yaz = (f, x) => writeFileSync(`${hedef}/${f}`, x), ids = [...ilanlar.ilanlar, ...arsiv].map((i) => i.id);
   for (const { s, yol, kisisel } of SAYFALAR) yaz(yol === '/' ? 'index.html' : yol.slice(1) + '.html', sayfa(yol, bilgi(s), onceden(veri, s), kisisel));
@@ -37,6 +37,7 @@ export function yap(hedef, kok = KOK) {
   yaz('yazilar.json', JSON.stringify({ yazilar }));
   yaz('404.html', sayfa('/404', bilgi('404'), '<div class="ic syf"><h1>Bu sayfa yok</h1><p style="margin-top:10px">İlan kaldırılmış ya da adres yanlış yazılmış olabilir. <a href="/ilanlar">Açık ilanlara dön</a></p></div>', true));
   cpSync(kok + 'site/dosya', hedef + '/s', { recursive: true });
+  yaz('_redirects', '/sahte /sss 301\n'); // kaldırılan sayfanın eski linkleri çalışsın
   yaz('robots.txt', `User-agent: *\nAllow: /\n${ARAMADA ? `Sitemap: ${ADRES}/sitemap.xml\n` : ''}`);
   if (ARAMADA) yaz('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...SAYFALAR.filter((x) => !x.kisisel).map((x) => x.yol), ...ids.map((id) => '/ilan/' + id), ...yazilar.map((y) => '/blog/' + y.id)].map((x) => `<url><loc>${ADRES}${x}</loc></url>`).join('')}</urlset>\n`);
   return ids.length;

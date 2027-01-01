@@ -178,6 +178,15 @@ export function takvimDenetle(v) {
   const sinavlar = v.sinavlar.filter((s) => metin(s?.id) && metin(s.ad) && Array.isArray(s.seviye) && Array.isArray(s.asama) && s.asama.length && s.asama.every((a) => metin(a?.[0]) && gunMu(a[1]) && gunMu(a[2])));
   return sinavlar.length || b ? { ...v, sinavlar } : null;
 }
+// ÖSYM sonuç duyuruları: memur-alarmi-veri/osym.json
+export function sonucDenetle(v) {
+  if (!v || isNaN(new Date(v.guncelleme)) || !Array.isArray(v.sonuclar)) return null;
+  return { guncelleme: v.guncelleme, sonuclar: v.sonuclar.filter((x) => metin(x?.id) && metin(x.ad) && gunMu(x.tarih) && typeof x.url === 'string' && x.url.startsWith('https://www.osym.gov.tr/') && (x.ek === undefined || metin(x.ek))).sort((a, b) => b.tarih.localeCompare(a.tarih)) };
+}
+export const tazeSonuc = (v, simdi = Date.now()) => (v?.sonuclar || []).filter((x) => { const g = gunNo(simdi) - gunNo(x.tarih); return g >= 0 && g < 3; });
+export const sonucAdi = (x) => `${x.ad}${x.tur === 'yerlestirme' ? ' tercih sonucu' : ' sonucu'}`;
+// Kullanıcı ayrıca seçmediyse yeni ilan bildirimi açık olana ÖSYM sonuçları da gelir.
+export const osymAcik = (kisi) => kisi.osym ?? kisi.yeni !== 'Kapalı';
 // İlanın listeye girdiği an. Saat yazmıyorsa günün başı sayılır.
 export const eklenmeAni = (i) => (i.eklenme ? new Date(`${i.eklenme}T${i.eklenmeSaat || '00:00'}:00+03:00`).getTime() : 0);
 export const yeniMi = (i, simdi = Date.now()) => gunNo(eklenmeAni(i)) === gunNo(simdi); // bugün eklenen
@@ -223,12 +232,6 @@ const HABER = ['www.memurlar.net', 'ilan.memurlar.net', 'www.aa.com.tr', 'www.ye
 const alan = (u) => (typeof u === 'string' && /^https:\/\/([a-z0-9.-]+)(?:[/?#][^\s\\]*)?$/.exec(u)?.[1]) || '';
 export const resmiLink = (u) => RESMI.some((r) => alan(u).endsWith(r));
 export const izinliLink = (u) => resmiLink(u) || HABER.includes(alan(u));
-// Kullanıcının yapıştırdığı adres. Yalnız adrese bakılır, siteye girilmez. "https://x.gov.tr@kotu.com" gibi gizlemeler bozuk sayılır.
-export function adresTuru(x) {
-  const m = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z0-9-]{2,})\.?(?::\d+)?(?:[/?#]\S*)?$/i.exec(String(x).trim()), ad = m?.[1].toLowerCase();
-  if (!ad) return { tur: 'bozuk' };
-  return { ad, tur: RESMI.some((r) => ad.endsWith(r)) ? 'resmi' : HABER.includes(ad) || HABER.includes('www.' + ad) ? 'haber' : 'degil' };
-}
 // Başvurudan önce bir kez bakılacaklar. Kimlikler kayıtta tutulur, değiştirilmez.
 const EDEVLET = 'https://www.turkiye.gov.tr/', KARIYER = 'https://kariyerkapisi.gov.tr/';
 export const hazirlik = (p) => [
@@ -280,7 +283,7 @@ export const konu = (secim, profil) => (secim === 'Kapalı' ? null : (secim === 
 export function konular(kisi, liste, simdi = Date.now()) {
   const ilk = konu(kisi.yeni, kisi.profil), bitmemis = new Set((liste?.ilanlar || []).filter((i) => durum(i, simdi).k !== 'bitti').map((i) => i.id));
   const ilan = [...new Set([...kisi.basvuru.filter((id) => !kisi.surec[id]?.bitti), ...kisi.takip.filter((id) => bitmemis.has(id))])].slice(-100);
-  return [...(ilk ? [ilk] : []), ...kisi.beklenen.map((id) => `beklenen-${id}`), ...ilan.map((id) => `takip-${id}`)].filter((x) => /^[a-zA-Z0-9-]{1,120}$/.test(x)).sort();
+  return [...(ilk ? [ilk] : []), ...(osymAcik(kisi) ? ['osym-sonuc'] : []), ...kisi.beklenen.map((id) => `beklenen-${id}`), ...ilan.map((id) => `takip-${id}`)].filter((x) => /^[a-zA-Z0-9-]{1,120}$/.test(x)).sort();
 }
 
 // Takip edilen ilan için hatırlatma zamanları: 3 gün ve 1 gün önce saat 10.00, son gün saat 09.00.
