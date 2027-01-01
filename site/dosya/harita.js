@@ -1,8 +1,12 @@
 // Alım haritası: hangi ilde kaç kadro var, önceki alımlarda kaç kişi alınmış, o ilde kira ve geçim nasıl. Ekrandan bağımsız kurallar; veri site/veri/harita.py ile kurulur.
 export const DUZEY = ['Lise', 'Önlisans', 'Lisans'];
 export const KIRA = [0, 15000, 17500, 20000, 25000];
-export const FIYAT = [['', 'Fark etmez'], ['ucuz', 'Ortalamadan ucuz'], ['yakin', 'En çok %3 pahalı']];
-export const EKONOMI = [['', 'Fark etmez'], ['orta', 'Orta ve güçlü'], ['guclu', 'Güçlü']];
+export const FIYAT = [['', 'Fark etmez'], ['ucuz', 'Ucuz'], ['orta', 'Ucuz ve orta']];
+export const EKONOMI = [['', 'Fark etmez'], ['guclu', 'Güçlü'], ['orta', 'Güçlü ve orta']];
+// Sayı yerine herkesin anlayacağı söz: [söz, renk]. Renk g iyi, o orta, k zorlar.
+export const kiraSoz = (n) => (n === null ? null : n <= 16000 ? ['Ucuz', 'g'] : n <= 22000 ? ['Orta', 'o'] : ['Pahalı', 'k']);
+export const fiyatSoz = (f) => (f < 98 ? ['Ucuz', 'g'] : f < 102 ? ['Orta', 'o'] : ['Pahalı', 'k']);
+export const ekonomiSoz = (s) => (s <= 27 ? ['Güçlü', 'g'] : s <= 54 ? ['Orta', 'o'] : ['Zayıf', 'k']);
 export function haritaDenetle(v) {
   const n = Number.isInteger, l = Array.isArray;
   if (!v || !l(v.il) || v.il.length !== 81 || v.veri?.length !== 81 || v.cizim?.length !== 81 || !l(v.unvan) || !l(v.eski) || !/^[\d .]+$/.test(v.kutu)) return null;
@@ -20,7 +24,7 @@ export function iller(H, l, { kira: en = 0, fiyat = '', ekonomi = '' } = {}) {
   const var_ = l.length > 0 && l.every((u) => u.bu);
   return H.il.map((ad, k) => {
     const [, f] = H.veri[k], kr = kira(H, k), bu = var_ ? l.reduce((t, u) => t + (u.bu.find((x) => x[0] === k)?.[1] || 0), 0) : null, eski = gecmis(H, l, k).reduce((t, x) => t + x.kisi, 0);
-    const uyar = (!en || (kr !== null && kr <= en)) && (!fiyat || f < (fiyat === 'ucuz' ? 100 : 103.05)) && (!ekonomi || H.sira[k] <= (ekonomi === 'guclu' ? 27 : 54));
+    const uyar = (!en || (kr !== null && kr <= en)) && (!fiyat || f < (fiyat === 'ucuz' ? 98 : 102)) && (!ekonomi || H.sira[k] <= (ekonomi === 'guclu' ? 27 : 54));
     return { k, ad, bu, eski, kadro: bu ?? eski, kira: kr, fiyat: f, gelir: H.veri[k][2], sira: H.sira[k], uyar };
   });
 }
@@ -31,7 +35,7 @@ export function dilim(l) {
   return e;
 }
 export const renkNo = (x, d) => (x.kadro ? d.findIndex(([, u]) => x.kadro <= u) + 1 : 0);
-// Haritada kadronun yanında duran kısa bilgiler.
-export const fiyatYazi = (f) => (f === 100 ? 'ortalama' : `%${String(Math.abs(f - 100).toFixed(1)).replace('.', ',')} ${f < 100 ? 'ucuz' : 'pahalı'}`);
-export const SIRA = [['kadro', 'Çok kadro'], ['kira', 'Düşük kira'], ['fiyat', 'Ucuz il'], ['ekonomi', 'Güçlü ekonomi']];
+// Haritaya sığması için kısaltılan il adları.
+export const KISA = { 'Kahramanmaraş': 'K.Maraş', 'Afyonkarahisar': 'Afyon', 'Şanlıurfa': 'Ş.Urfa', 'Gümüşhane': 'Gümüşh.' };
+export const SIRA = [['kadro', 'Kadrosu çok'], ['kira', 'Kirası ucuz'], ['fiyat', 'Hayatı ucuz'], ['ekonomi', 'Ekonomisi güçlü']];
 export const sirala = (l, s) => [...l].sort((a, b) => (s === 'kira' ? (a.kira ?? 1e9) - (b.kira ?? 1e9) : s === 'fiyat' ? a.fiyat - b.fiyat : s === 'ekonomi' ? a.sira - b.sira : 0) || b.kadro - a.kadro || a.ad.localeCompare(b.ad, 'tr'));

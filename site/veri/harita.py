@@ -3,7 +3,8 @@
 import json, pathlib
 K = pathlib.Path(__file__).resolve().parents[2]
 oku = lambda f: json.loads((K / f).read_text(encoding='utf-8'))
-ILAN, DONEM = 'saglik-2026-3', [[20255, '2025/5', 15247], [20254, '2025/4', 15342], [20245, '2024/5', 27000]]
+ILAN, DONEM = 'saglik-2026-3', [[20255, 'Ekim 2025', 15247], [20254, 'Mayıs 2025', 15342], [20245, 'Mart 2024', 27000]]
+# Adlar, ÖSYM'nin sonucu açıkladığı aydır: KPSS-2025/5, 2025/4 ve 2024/5.
 DUZEY = ['Lise', 'Önlisans', 'Lisans']
 t, r, e, c = oku('site/dosya/tercih.json'), oku(f'rehber/{ILAN}.json'), oku('site/veri/il.json'), oku('site/veri/harita-cizim.json')
 il = t['il']
