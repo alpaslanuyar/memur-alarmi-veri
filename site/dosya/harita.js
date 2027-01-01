@@ -39,3 +39,27 @@ export const renkNo = (x, d) => (x.kadro ? d.findIndex(([, u]) => x.kadro <= u) 
 export const KISA = { 'Kahramanmaraş': 'K.Maraş', 'Afyonkarahisar': 'Afyon', 'Şanlıurfa': 'Ş.Urfa', 'Gümüşhane': 'Gümüşh.' };
 export const SIRA = [['kadro', 'Kadrosu çok'], ['kira', 'Kirası ucuz'], ['fiyat', 'Hayatı ucuz'], ['ekonomi', 'Ekonomisi güçlü']];
 export const sirala = (l, s) => [...l].sort((a, b) => (s === 'kira' ? (a.kira ?? 1e9) - (b.kira ?? 1e9) : s === 'fiyat' ? a.fiyat - b.fiyat : s === 'ekonomi' ? a.sira - b.sira : 0) || b.kadro - a.kadro || a.ad.localeCompare(b.ad, 'tr'));
+
+// ---- Öneri. Geçmişte tek kişilik yerler, çok kişi alanlardan birkaç puan daha yüksekten kapandı (ÖSYM 2024-2025); bu yüzden çok kişi alan öne gelir.
+// Şans, puanı o ilde önceki alımların en düşük puanlarıyla karşılaştırır: [söz, renk, sıra]. Yeni sınavın puanları oynayabilir, kesin söz değildir.
+export function sans(puan, gec) {
+  const l = gec.map((x) => x.enAz).filter(Boolean); if (!puan || !l.length) return null;
+  // 2025'te o ile alım yoksa eldeki puan eskidir, "yüksek" denmez.
+  const yeni = gec.slice(0, 2).some((x) => x.enAz);
+  return yeni && puan >= Math.max(...l) ? ['Şansın yüksek', 'g', 0] : puan >= Math.min(...l) ? ['Şansın var', 'o', 1] : puan >= Math.min(...l) - 1.5 ? ['Zor ama olabilir', 'k', 3] : ['Zor', 'k', 4];
+}
+export function ilOner(H, l, liste, puan, tek) {
+  const pay = { Ucuz: 1.3, Orta: 1, 'Pahalı': 0.7 };
+  return liste.filter((x) => x.uyar && x.kadro).map((x) => { const g = gecmis(H, l, x.k); return { ...x, g, sans: tek ? sans(puan, g) : null, deger: Math.sqrt(x.kadro) * (pay[kiraSoz(x.kira)?.[0]] ?? 0.9) }; })
+    .filter((x) => (x.sans?.[2] ?? 2) < 3).sort((a, b) => (a.sans?.[2] ?? 2) - (b.sans?.[2] ?? 2) || b.deger - a.deger);
+}
+const TURLER = ['DEVLET', 'EAH', 'SEHIR', 'ADS', 'ISM', 'TSM', '112', 'DIGER'];
+export function ilDenetle(v) {
+  const l = Array.isArray, n = Number.isInteger;
+  return v && /^[\d .]+$/.test(v.kutu) && l(v.ilce) && v.ilce.every((x) => typeof x[0] === 'string' && /^[Mlz\d .-]+$/.test(x[1]) && x.slice(2).every(n)) && l(v.yer) && v.yer.every((y) => typeof y[0] === 'string' && TURLER.includes(y[1]) && n(y[2]) && y[2] >= -1 && y[2] < v.ilce.length && l(y[3]) && y[3].every((z) => n(z[0]) && z[1] > 0)) ? v : null;
+}
+// Seçilen kadrolar için ildeki kurumlar, çok kişi alan üstte: { ad, tur, ilce, kadro, l: [[unvan sırası, kişi]] }
+export const kurumlar = (I, no) => I.yer.map(([ad, tur, ilce, l]) => { const m = new Map(); for (const z of l) if (no.has(z[0])) m.set(z[0], (m.get(z[0]) || 0) + z[1]); const s = [...m].sort((a, b) => b[1] - a[1]); return { ad, tur, ilce, l: s, kadro: s.reduce((t, z) => t + z[1], 0) }; }).filter((y) => y.kadro).sort((a, b) => b.kadro - a.kadro || a.ad.localeCompare(b.ad, 'tr'));
+export const kadroSoz = (n) => (n >= 5 ? ['Çok kişi alıyor', 'g'] : n > 1 ? ['Birkaç kişi alıyor', 'o'] : ['Tek kişilik', 'k']);
+// Haritada en yakın iller; yakındaki çok alan ili önermek için.
+export const yakin = (H, k, liste) => { const [, x, y] = H.cizim[k]; return liste.filter((z) => z.k !== k && z.kadro).map((z) => ({ ...z, u: Math.hypot(H.cizim[z.k][1] - x, H.cizim[z.k][2] - y) })).sort((a, b) => a.u - b.u).slice(0, 8).sort((a, b) => b.kadro - a.kadro).slice(0, 3); };
