@@ -40,10 +40,12 @@ const takvimLink = (ad, bas, bit, not) => { const z = (d) => new Date(d).toISOSt
 
 // "Dün eklendi, 15.23". Daha eski günlerde saat uygulamada yazmaz, sitede yer olduğu için o da yazılır.
 const eklenme = (i) => { const e = Q.eklendi(i), s = i.eklenmeSaat?.replace(':', '.'); return e && s && !e.includes(s) ? `${e}, ${s}` : e; };
+const SEV = { 'İlköğretim': 1, Lise: 2, 'Önlisans': 3, Lisans: 4 }; // öğrenim düzeyi etiketinin rengi
 function kart(i) {
   const x = durum(i), n = parseInt(x.t, 10), u = K.profil.seviye ? uyum(i, K.profil) : null;
-  const g = x.k === 'bitti' ? '<small>Bitti</small>' : x.k === 'yakin' ? `<b>${n}</b><small>gün sonra</small>` : isNaN(n) ? '<span>Bugün</span>' : n === 1 ? '<span>Yarın</span>' : `<b>${n}</b><small>gün</small>`;
-  return `<a class="kr il" href="/ilan/${E(i.id)}"><span class="gk ${x.etiket === 'Son günler' ? 'sn' : ''}">${g}</span><div><h3>${E(i.kurum)}</h3><p>${E(i.unvan)}</p><div class="hp"><span class="kd">${S(i.kadro)} kişi</span>${Q.yeniMi(i) ? '<span class="yn">Yeni</span>' : ''}${i.seviye.map((s) => `<span>${E(s)}</span>`).join('')}</div><p class="gr"><small>${kpssYok(i) ? "KPSS'siz" : 'KPSS ' + E(i.kpss)}, ${E(Q.ilYazi(i).replace('Görev', 'görev'))}${Q.bedenler(i).length ? ', boy ve kilo şartı var' : ''}${Q.guvenlikIlani(i).length ? `, ${E(Q.guvenlikIlani(i).join(' veya '))} güvenlik kartı` : ''}</small></p><p class="ek">${I('calendar-plus')}${E(eklenme(i))}</p>${u ? `<p class="uy ${ud(u)}">${I(IK[ud(u)])}${E(u.t)}</p>` : ''}</div>${I('chevron-right')}</a>`;
+  // Görünüşü ve sırası uygulamadaki kartla aynıdır (memur-alarmi App.js, Kart).
+  const g = x.k !== 'acik' ? `${I('clock')}<small>${x.k === 'bitti' ? 'Bitti' : 'Yakında'}</small>` : isNaN(n) ? '<span>Bugün</span>' : n === 1 ? '<span>Yarın</span>' : `<b>${n}</b><small>gün</small>`;
+  return `<a class="kr il" href="/ilan/${E(i.id)}"><span class="gk ${x.k !== 'acik' ? 'bk' : x.etiket === 'Son günler' ? 'sn' : ''}">${g}</span><div><h3>${E(i.kurum)}</h3><p>${E(i.unvan)}</p><div class="hp"><span class="kd"><b>${S(i.kadro)}</b> kişi</span>${i.seviye.map((s) => `<span class="s${SEV[s] || 0}">${E(s)}</span>`).join('')}</div><p class="gr">${kpssYok(i) ? "KPSS'siz" : 'KPSS ' + E(kucuk(i.kpss) === 'bölüme göre' ? 'bölüme göre' : i.kpss)}, ${E(Q.ilYazi(i).replace('Görev', 'görev'))}</p>${x.k === 'yakin' ? `<p class="gr">${E(x.t)}</p>` : ''}${Q.bedenler(i).length ? `<p class="by">${I('ruler')}Boy ve kilo şartı var</p>` : ''}${Q.guvenlikIlani(i).length ? `<p class="gr">${E(Q.guvenlikIlani(i).join(' veya '))} güvenlik kartı</p>` : ''}${u ? `<p class="uy ${ud(u)}">${ud(u) === 'sor' ? '' : I(IK[ud(u)])}${E(u.t)}</p>` : ''}<p class="ek">${Q.yeniMi(i) ? '<span class="yn">Yeni</span>' : ''}${E(eklenme(i))}</p></div>${I('chevron-right')}</a>`;
 }
 function degistiKart(i, ad) {
   const x = K.degisti[i.id]; if (!x) return '';
