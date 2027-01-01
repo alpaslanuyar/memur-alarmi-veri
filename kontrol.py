@@ -36,7 +36,7 @@ for i in v["ilanlar"]:
     assert i["seviye"] and set(i["seviye"]) <= {"İlköğretim", "Lise", "Önlisans", "Lisans"}, f"{ad}: öğrenim düzeyi hatalı"
     # tur: "iskur" İŞKUR üzerinden alınan işçilerdir, uygulamada ayrı bölümde durur. Alan yoksa devlet ilanıdır.
     assert i.get("tur", "iskur") == "iskur", f"{ad}: tur yalnızca iskur olabilir, devlet ilanında yazılmaz"
-    assert i["kpss"] != "istenmiyor" or (i.get("tur") == "iskur" and i["min"] == 0), f"{ad}: KPSS istenmiyor yalnızca İŞKUR ilanında yazılır"
+    assert i["kpss"] != "istenmiyor" or i["min"] == 0, f"{ad}: KPSS istenmeyen ilanda en az puan 0 olmalı"
     assert len(i["adim"]) == 3 and i["sart"], f"{ad}: adım veya şart eksik"
     assert resmi(i["basvuru"]), f"{ad}: başvuru linki resmi site değil"
     assert kaynak_uygun(i["kaynak"]), f"{ad}: kaynak linki izinli sitelerden değil"

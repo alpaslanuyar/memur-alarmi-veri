@@ -22,7 +22,7 @@ test('yeni ilan eklenir ve kontrol.py’den geçer', () => {
   kontrol(v); assert.throws(() => ilanYaz(v, G, T), /zaten var/);
 });
 test('hatalı alan yayına gitmez', () => {
-  for (const [d, m] of [[{ kaynak: 'https://x.gov.tr@kotu.com/' }, /linki/], [{ kaynak: 'https://www.memurlar.net/1' }, /linki/], [{ basvuru: 'http://a.gov.tr' }, /Başvuru sayfası/], [{ kadro: 0 }, /Kontenjan/], [{ kadro: 1.5 }, /Kontenjan/], [{ seviye: ['Doktora'] }, /Öğrenim/], [{ son: gun(0) }, /sonra/], [{ bas: gun(-3), son: gun(-1) }, /dolmuş/], [{ iller: ['Londra'] }, /il adı/], [{ dagilim: ['Zabıta: 3'] }, /toplamı 3/], [{ dagilim: ['Zabıta'] }, /Dağılım satırı/], [{ kpss: 'istenmiyor' }, /İŞKUR/], [{ min: 'abc' }, /puan/], [{ sart: ['a'.repeat(500)] }, /uzun/], [{ adim: ['a'] }, /üç satır/], [{ id: 'yok' }, /listede yok/]])
+  for (const [d, m] of [[{ kaynak: 'https://x.gov.tr@kotu.com/' }, /linki/], [{ kaynak: 'https://www.memurlar.net/1' }, /linki/], [{ basvuru: 'http://a.gov.tr' }, /Başvuru sayfası/], [{ kadro: 0 }, /Kontenjan/], [{ kadro: 1.5 }, /Kontenjan/], [{ seviye: ['Doktora'] }, /Öğrenim/], [{ son: gun(0) }, /sonra/], [{ bas: gun(-3), son: gun(-1) }, /dolmuş/], [{ iller: ['Londra'] }, /il adı/], [{ dagilim: ['Zabıta: 3'] }, /toplamı 3/], [{ dagilim: ['Zabıta'] }, /Dağılım satırı/], [{ kpss: 'istenmiyor' }, /KPSS istenmiyorsa/], [{ min: 'abc' }, /puan/], [{ sart: ['a'.repeat(500)] }, /uzun/], [{ adim: ['a'] }, /üç satır/], [{ id: 'yok' }, /listede yok/]])
     assert.throws(() => ilanYaz(V, { ...G, ...d }, T), m);
 });
 test('her ilan açılıp kaydedilince yalnızca değişen alan değişir', () => {

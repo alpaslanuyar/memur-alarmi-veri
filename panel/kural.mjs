@@ -24,7 +24,7 @@ export function ilanYaz(v, g, simdi = Date.now()) {
   i.seviye = SEVIYE.filter((x) => g.seviye?.includes(x)); if (!i.seviye.length) dur('Öğrenim düzeyi seçilmedi.');
   i.kpss = temiz(g.kpss, 60) || dur('KPSS puan türü boş.'); i.min = Number(g.min || 0);
   if (!(i.min >= 0 && i.min <= 100)) dur('En az puan 0 ile 100 arasında olmalı.');
-  if (i.kpss === 'istenmiyor' && (!g.iskur || i.min)) dur('"istenmiyor" yalnızca İŞKUR ilanında ve puansız yazılır.');
+  if (i.kpss === 'istenmiyor' && i.min) dur('KPSS istenmiyorsa en az puan boş kalmalı.');
   i.bas = zaman(g.bas, 'Başvuru başlangıcı'); i.son = zaman(g.son, 'Son gün');
   if (new Date(i.bas) >= new Date(i.son)) dur('Son gün, başlangıçtan sonra olmalı.');
   if (!eski && new Date(i.son).getTime() <= simdi) dur('Bu ilanın süresi dolmuş, eklenmez.');
