@@ -4,6 +4,6 @@
   "main": "yedek.mjs",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "assets": { "directory": "./yayin" },
+  "assets": { "directory": "./yayin", "not_found_handling": "404-page" },
   "triggers": { "crons": ["8,18,28,38,48,58 4-20 * * *"] } // 07.00-24.00, Türkiye
 }

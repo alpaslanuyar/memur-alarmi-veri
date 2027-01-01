@@ -21,3 +21,25 @@
 /gizlilik
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
+
+/
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/ilan/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/tercih
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/s/archivo.woff2
+  Cache-Control: public, max-age=2592000
+
+/s/archivo-ext.woff2
+  Cache-Control: public, max-age=2592000
+

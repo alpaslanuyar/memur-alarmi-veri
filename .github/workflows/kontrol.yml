@@ -14,4 +14,4 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - run: python3 kontrol.py
-      - run: node --test bildir.test.mjs robot.test.mjs iskur.test.mjs yedek.test.mjs
+      - run: node --test bildir.test.mjs robot.test.mjs iskur.test.mjs yedek.test.mjs site/site.test.mjs
