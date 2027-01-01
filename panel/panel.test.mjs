@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bildirimYaz, ilanYaz, iptalYaz, yaz } from './kural.mjs';
+import { panel, sifreUygun } from './panel.mjs';
 
 const KOK = fileURLToPath(new URL('..', import.meta.url)), V = JSON.parse(readFileSync(KOK + 'ilanlar.json', 'utf8')), T = Date.now();
 const gun = (n) => new Date(T + n * 864e5 + 108e5).toISOString().slice(0, 16);
@@ -46,4 +47,24 @@ test('iptal ve geri alma', () => {
 test('bildirim metni', () => {
   assert.deepEqual(bildirimYaz({ baslik: ' a\nb ', metin: 'm', kime: 'lise' }), { ne: 'kendi-mesajim', baslik: 'a b', metin: 'm', kime: 'lise' });
   for (const g of [{ baslik: '', metin: 'x', kime: 'lise' }, { baslik: 'x'.repeat(61), metin: 'x', kime: 'lise' }, { baslik: 'x', metin: 'x', kime: 'deneme' }]) assert.throws(() => bildirimYaz(g));
+});
+
+const S = 'dogru-sifre-Uzun-2027', A = 'https://site.test', H = { sayfa: 'PANEL {{N}}', giris: 'GIRIS {{HATA}}' };
+const iste = (yol, o = {}, env = { PANEL_SIFRE: S }, t = T) => panel(new Request(A + yol, { ...o, headers: { ...(o.method === 'POST' ? { origin: A } : {}), ...o.headers } }), env, H, t);
+const gir = (sifre, ip = '1.1.1.1', ek = {}, t = T) => iste('/panel/giris', { method: 'POST', body: new URLSearchParams({ sifre }), headers: { 'cf-connecting-ip': ip, ...ek } }, undefined, t);
+test('şifre yoksa ya da zayıfsa panel hiç açılmaz', async () => {
+  for (const x of [undefined, '', 'kisa1', 'uzunamarakamsizsifre', '1111111111111111a']) { assert.equal(sifreUygun(x), false); assert.equal((await iste('/panel', {}, { PANEL_SIFRE: x })).status, 403); assert.equal((await iste('/panel/api/veri', {}, { PANEL_SIFRE: x })).status, 403); }
+});
+test('girişsiz veri gitmez, doğru şifreyle 24 saat açılır', async () => {
+  assert.match(await (await iste('/panel')).text(), /^GIRIS/); assert.equal((await iste('/panel/api/veri')).status, 401); assert.equal((await iste('/panel/api/bildirim', { method: 'POST', body: '{}' })).status, 401);
+  assert.equal((await gir(S + 'x')).status, 401); assert.equal((await gir('')).status, 401);
+  const r = await gir(S), c = r.headers.get('set-cookie'); assert.equal(r.status, 303); assert.match(c, /HttpOnly; Secure; SameSite=Strict/); assert.ok(!c.includes(S));
+  const cookie = c.split(';')[0], ac = async (x, t, env) => (await (await iste('/panel', { headers: { cookie: x } }, env, t)).text()).startsWith('PANEL');
+  assert.ok(await ac(cookie, T)); assert.ok(await ac('a=b; ' + cookie, T + 23 * 36e5)); assert.ok(!(await ac(cookie, T + 25 * 36e5)));
+  assert.ok(!(await ac(cookie, T, { PANEL_SIFRE: S + '9' }))); assert.ok(!(await ac(cookie.replace(/=(\d)/, '=9'), T))); assert.ok(!(await ac(cookie.slice(0, -1) + (cookie.endsWith('0') ? '1' : '0'), T)));
+});
+test('başka siteden istek ve çok deneme durdurulur', async () => {
+  assert.equal((await gir(S, '2.2.2.2', { origin: 'https://kotu.test' })).status, 403);
+  for (let k = 0; k < 10; k++) await gir('yanlis', '3.3.3.3');
+  assert.equal((await gir(S, '3.3.3.3')).status, 429); assert.equal((await gir(S, '4.4.4.4')).status, 303); assert.equal((await gir(S, '3.3.3.3', {}, T + 16 * 6e4)).status, 303);
 });

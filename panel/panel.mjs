@@ -1,18 +1,13 @@
-// Yönetim paneli (Cloudflare Worker). Değişikliği GitHub'daki listeye yazar; site ve uygulama oradan yenilenir.
-// İki kilidi vardır, biri açık değilse hiçbir şey göstermez: Cloudflare Access girişi ve PANEL_EPOSTA.
+// Yönetim paneli, sitenin /panel adresinde çalışır (isci.mjs). Değişikliği GitHub'daki listeye yazar; site ve uygulama oradan yenilenir.
 // Gizli değerler Cloudflare'den girilir, depoya yazılmaz:
-//   PANEL_EPOSTA    panele girebilecek tek e-posta
+//   PANEL_SIFRE     en az 16 karakter, içinde harf ve rakam. Değişince açık oturumların hepsi kapanır.
 //   GITHUB_ANAHTAR  yalnızca bu depo için, "Contents" ve "Actions" Read and write izinli GitHub anahtarı
-import SAYFA from './sayfa.html';
-import YAZI from '../site/dosya/figtree.woff2';
-import YAZI2 from '../site/dosya/figtree-ext.woff2';
+// Siteye reklam ya da başka bir dış betik eklenmeden önce panel ayrı bir alt adrese (panel.alanadi) taşınmalı: aynı adresteki betik açık oturumu kullanabilir.
 import { bildirimYaz, Hata, ilanYaz, iptalYaz, yaz } from './kural.mjs';
 
-const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/', SITE = 'https://memur-alarmi-veri.alpaslanuyar.workers.dev';
-const GENEL = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
+const DEPO = 'https://api.github.com/repos/alpaslanuyar/memur-alarmi-veri/';
+const GENEL = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-robots-tag': 'noindex' };
 const json = (x, status = 200) => Response.json(x, { status, headers: GENEL });
-const kapali = (m) => new Response(`<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Panel kapalı</title><body style="font:18px/1.5 system-ui;max-width:34em;margin:15vh auto;padding:0 20px"><h1>Panel kapalı</h1><p>${m}</p>`, { status: 403, headers: { ...GENEL, 'content-type': 'text/html; charset=utf-8' } });
-
 const github = (env) => async (yol, o = {}) => {
   if (!env.GITHUB_ANAHTAR) throw new Hata('GITHUB_ANAHTAR henüz girilmemiş.');
   const r = await fetch(DEPO + yol, { ...o, signal: AbortSignal.timeout(20000), headers: { authorization: `Bearer ${env.GITHUB_ANAHTAR}`, accept: 'application/vnd.github+json', 'user-agent': 'memur-alarmi-panel', 'x-github-api-version': '2022-11-28' } });
@@ -45,43 +40,59 @@ async function veri(gh) {
 }
 const sessiz = (g) => (g.bildir === true ? '' : ' [sessiz]'); // bildir.yml bu işareti görünce bildirim göndermez
 const ISLER = {
-  '/api/ilan': (gh, g) => kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`),
-  '/api/iptal': (gh, g) => kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`),
-  '/api/bildirim': async (gh, g) => {
+  '/panel/api/ilan': (gh, g) => kaydet(gh, (v) => ilanYaz(v, g), (i) => `Panel: ${i.kurum} ${g.id ? 'düzenlendi' : 'eklendi'}${sessiz(g)}`),
+  '/panel/api/iptal': (gh, g) => kaydet(gh, (v) => iptalYaz(v, g), (i) => `Panel: ${i.kurum} ${g.iptal ? 'iptal edildi' : 'iptali geri alındı'}${g.iptal ? '' : ' [sessiz]'}`),
+  '/panel/api/bildirim': async (gh, g) => {
     const r = await gh('actions/workflows/bildir.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: bildirimYaz(g) }) });
     if (!r.ok) throw new Error(`GitHub bildirim: HTTP ${r.status}`);
   },
 };
 
-export async function girebilir(env, ctx) {
-  if (!ctx.access) return 'Cloudflare Access bu panelde henüz açık değil. Worker sayfasında Access sekmesinden aç.';
-  if (!env.PANEL_EPOSTA) return 'PANEL_EPOSTA henüz girilmemiş.';
-  const e = (await ctx.access.getIdentity())?.email;
-  return typeof e === 'string' && e.trim().toLowerCase() === env.PANEL_EPOSTA.trim().toLowerCase() ? '' : 'Bu e-posta adresi panele giremez.';
+// ---- Giriş
+const SURE = 24 * 3600, CEREZ = '__Secure-panel', bayt = (x) => new TextEncoder().encode(x), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+export const sifreUygun = (s) => typeof s === 'string' && s.length >= 16 && /\p{L}/u.test(s) && /\d/.test(s) && new Set(s).size >= 8;
+async function imza(sifre, metin) { const k = await crypto.subtle.importKey('raw', bayt(sifre), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return hex(await crypto.subtle.sign('HMAC', k, bayt(metin))); }
+// Karşılaştırma süresi kaç harfin tuttuğunu belli etmesin diye bütün uzunluk gezilir.
+const esit = (a, b) => { let f = a.length ^ b.length; for (let k = 0; k < a.length; k++) f |= a.charCodeAt(k) ^ (b.charCodeAt(k) || 0); return f === 0; };
+const oturumYap = async (sifre, t) => { const son = Math.floor(t / 1000) + SURE; return `${son}.${await imza(sifre, 'oturum ' + son)}`; };
+async function oturumVar(istek, sifre, t) {
+  const [, son, im] = new RegExp(`(?:^|;\\s*)${CEREZ}=(\\d{10})\\.([0-9a-f]{64})(?:;|$)`).exec(istek.headers.get('cookie') || '') ?? [];
+  return !!son && +son > t / 1000 && esit(await imza(sifre, 'oturum ' + son), im);
 }
-export default {
-  async fetch(istek, env, ctx) {
-    const u = new URL(istek.url), red = await girebilir(env, ctx);
-    if (red) return u.pathname.startsWith('/api/') ? json({ hata: red }, 403) : kapali(red);
-    try {
-      if (istek.method === 'GET') {
-        if (u.pathname === '/') {
-          const n = crypto.randomUUID();
-          return new Response(SAYFA.replaceAll('{{N}}', n), { headers: { ...GENEL, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; script-src 'nonce-${n}'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self' ${SITE}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
-        }
-        const f = { '/figtree.woff2': YAZI, '/figtree-ext.woff2': YAZI2 }[u.pathname];
-        if (f) return new Response(f, { headers: { ...GENEL, 'content-type': 'font/woff2', 'cache-control': 'private, max-age=2592000' } });
-        if (u.pathname === '/api/veri') return json(await veri(github(env)));
-      }
-      const is = istek.method === 'POST' && ISLER[u.pathname];
-      if (!is) return json({ hata: 'Böyle bir sayfa yok.' }, 404);
-      // Başka bir site, açık oturumu kullanarak buraya istek gönderemesin.
-      if (istek.headers.get('origin') !== u.origin || !istek.headers.get('content-type')?.startsWith('application/json')) return json({ hata: 'İstek panelden gelmedi.' }, 403);
-      const g = await istek.json().catch(() => null); if (!g || typeof g !== 'object') return json({ hata: 'Boş istek.' }, 400);
-      return json({ tamam: true, ilan: await is(github(env), g) });
-    } catch (e) {
-      if (e instanceof Hata) return json({ hata: e.message }, 422);
-      console.error(e); return json({ hata: 'GitHub şu an yanıt vermedi. Listeyi yenile, kayıt geçmediyse yeniden dene.' }, 502);
+const cerez = (deger, sure) => `${CEREZ}=${deger}; Path=/panel; Max-Age=${sure}; HttpOnly; Secure; SameSite=Strict`;
+// Aynı adresten 15 dakikada 10 yanlış denemeden sonra bekletir. Sayaç Cloudflare'in o anki kopyasında durur; asıl koruma şifrenin uzunluğudur.
+const YANLIS = new Map();
+const kilitli = (ip, t) => { const l = (YANLIS.get(ip) ?? []).filter((x) => x > t - 9e5); if (l.length) YANLIS.set(ip, l); else YANLIS.delete(ip); return l.length >= 10; };
+const yanlis = (ip, t) => { if (YANLIS.size > 5000) YANLIS.clear(); YANLIS.set(ip, [...(YANLIS.get(ip) ?? []), t]); };
+
+const sayfa = (html, csp, status = 200, ek = {}) => new Response(html, { status, headers: { ...GENEL, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; ${csp}`, ...ek } });
+// html: { sayfa, giris }, isci.mjs verir.
+export async function panel(istek, env, html, t = Date.now()) {
+  const u = new URL(istek.url), yol = u.pathname.replace(/\/$/, ''), sifre = env.PANEL_SIFRE, api = yol.startsWith('/panel/api/');
+  const giris = (m, status) => sayfa(html.giris.replace('{{HATA}}', () => m), "form-action 'self'", status), git = (c) => new Response(null, { status: 303, headers: { ...GENEL, location: '/panel', 'set-cookie': c } });
+  if (!sifreUygun(sifre)) return api ? json({ hata: 'Panel kapalı.' }, 403) : giris(sifre ? 'Panel kapalı: PANEL_SIFRE en az 16 karakter olmalı, içinde harf ve rakam bulunmalı.' : 'Panel kapalı: Cloudflare’de PANEL_SIFRE henüz girilmemiş.', 403);
+  // Başka bir site, açık oturumu kullanarak buraya istek gönderemesin.
+  if (istek.method === 'POST' && istek.headers.get('origin') !== u.origin) return json({ hata: 'İstek panelden gelmedi.' }, 403);
+  if (yol === '/panel/giris' && istek.method === 'POST') {
+    const ip = istek.headers.get('cf-connecting-ip') ?? '';
+    if (kilitli(ip, t)) return giris('Çok fazla yanlış deneme oldu. 15 dakika sonra yeniden dene.', 429);
+    const f = await istek.formData().catch(() => null), y = f?.get('sifre');
+    if (typeof y === 'string' && y.length <= 200 && esit(await imza('giris', sifre), await imza('giris', y))) { YANLIS.delete(ip); return git(cerez(await oturumYap(sifre, t), SURE)); }
+    yanlis(ip, t); return giris('Şifre yanlış.', 401);
+  }
+  if (yol === '/panel/cikis') return git(cerez('', 0));
+  if (!(await oturumVar(istek, sifre, t))) return api ? json({ hata: 'Oturumun bitti. Sayfayı yenileyip yeniden gir.' }, 401) : giris('', 200);
+  try {
+    if (istek.method === 'GET') {
+      if (yol === '/panel') { const n = crypto.randomUUID(); return sayfa(html.sayfa.replaceAll('{{N}}', n), `script-src 'nonce-${n}'; connect-src 'self'; form-action 'none'`); }
+      if (yol === '/panel/api/veri') return json(await veri(github(env)));
     }
-  },
-};
+    const is = istek.method === 'POST' && ISLER[yol];
+    if (!is) return json({ hata: 'Böyle bir sayfa yok.' }, 404);
+    const g = istek.headers.get('content-type')?.startsWith('application/json') ? await istek.json().catch(() => null) : null; if (!g || typeof g !== 'object') return json({ hata: 'Boş istek.' }, 400);
+    return json({ tamam: true, ilan: await is(github(env), g) });
+  } catch (e) {
+    if (e instanceof Hata) return json({ hata: e.message }, 422);
+    console.error(e); return json({ hata: 'GitHub şu an yanıt vermedi. Listeyi yenile, kayıt geçmediyse yeniden dene.' }, 502);
+  }
+}

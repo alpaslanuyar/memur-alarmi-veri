@@ -1,9 +1,0 @@
-{
-  // Yönetim paneli. Siteden ayrı bir Worker'dır, Cloudflare Access arkasında çalışır.
-  "name": "memur-alarmi-panel",
-  "main": "panel.mjs",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": true }]
-}
