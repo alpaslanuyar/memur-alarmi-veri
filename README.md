@@ -9,3 +9,5 @@ Web sitesi (`site/yap.mjs`) aynı listelerden kurulur ve her yayında yenilenir.
 Cloudflare'deki zamanlayıcı (`yedek.mjs`), robot geç kalırsa onu uyandırır.
 
 Bu depo resmi bir kurum deposu değildir.
+
+Yönetim paneli (`panel/`) siteden ayrı bir Cloudflare Worker'ıdır (`memur-alarmi-panel`, kök klasörü `panel`). Cloudflare Access girişi ve `PANEL_EPOSTA` olmadan açılmaz. Değişikliği `ilanlar.json` dosyasına kayıt olarak yazar; kayıt mesajında `[sessiz]` varsa bildirim gitmez.
