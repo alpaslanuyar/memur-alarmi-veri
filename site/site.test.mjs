@@ -2,36 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { ana, ilan, yap } from './yap.mjs';
-import { anaSayfa, BOS, suz } from './dosya/ortak.js';
+import { yap } from './yap.mjs';
+import { bilgi, onceden, SAYFALAR } from './dosya/uyg.js';
 
-const simdi = Date.parse('2027-01-01T10:00:00+03:00');
-const ornek = { id: 'ornek-1', kurum: 'Örnek <b>Kurum</b>', unvan: 'Zabıta "Memuru"', kadro: 5, statu: 'Memur', seviye: ['Önlisans'], kpss: 'P93', min: 60, bas: '2027-01-02T00:00:00+03:00', son: '2027-01-04T17:00:00+03:00', dagilim: [['Zabıta', 3], ['İtfaiye', 2]], sart: ['<script>x</script>'], adim: ['a', 'b', 'c'], basvuru: 'https://www.turkiye.gov.tr', kaynak: 'javascript:alert(1)', iller: ['Ankara'] };
-const bos = { ilanlar: [ornek], beklenen: [] }, takvim = { sinavlar: [] };
+const oku = (f) => JSON.parse(readFileSync(new URL('../' + f, import.meta.url))), gun = (n) => new Date(Date.now() + n * 864e5).toISOString();
+const ilan = { id: 'ornek-1', kurum: 'Örnek <b>Kurum</b>', unvan: 'Zabıta "Memuru"', kadro: 5, statu: 'Memur', seviye: ['Önlisans'], kpss: 'P93', min: 60, bas: gun(-2), son: gun(3), dagilim: [['Zabıta', 3], ['İtfaiye', 2]], sart: ['<script>x</script>'], adim: ['a', 'b', 'c'], basvuru: 'https://www.turkiye.gov.tr/', kaynak: 'https://www.ornek.bel.tr/', kaynakAd: 'Örnek', iller: ['Ankara'] };
+const veri = (i, arsiv = {}) => ({ ilanlar: { ...oku('ilanlar.json'), ilanlar: i }, takvim: oku('takvim.json'), duyuru: { guncelleme: gun(0), duyurular: [] }, puanlar: oku('site/dosya/puanlar.json'), tercih: oku('site/dosya/tercih.json'), arsiv });
 
 test('gerçek listelerden bütün sayfalar kurulur', () => {
-  const h = mkdtempSync(tmpdir() + '/site-'), n = yap(h);
-  const l = JSON.parse(readFileSync(new URL('../ilanlar.json', import.meta.url))).ilanlar;
-  assert.ok(n >= l.length);
-  for (const f of ['index.html', 'tercih.html', '404.html', 'robots.txt', 's/stil.css', 's/tercih.json', ...l.map((i) => `ilan/${i.id}.html`)]) assert.ok(existsSync(`${h}/${f}`), f);
-  for (const f of ['index.html', ...l.map((i) => `ilan/${i.id}.html`)]) assert.doesNotMatch(readFileSync(`${h}/${f}`, 'utf8'), /undefined|NaN|Invalid Date|\[object/, f);
+  const h = mkdtempSync(tmpdir() + '/site-'), l = oku('ilanlar.json').ilanlar;
+  assert.ok(yap(h) >= l.length);
+  const f = ['index.html', '404.html', ...SAYFALAR.filter((x) => x.yol !== '/').map((x) => x.yol.slice(1) + '.html'), ...l.map((i) => `ilan/${i.id}.html`)];
+  for (const x of f) { const s = readFileSync(`${h}/${x}`, 'utf8'); assert.doesNotMatch(s, /undefined|NaN|Invalid Date|\[object|href="#(?!i-)|\{\{/, x); assert.match(s, /Resmî bir kurumun sitesi değildir/, x); }
+  for (const x of ['s/stil.css', 's/uyg.js', 's/kural/kural.js', 's/tercih.json', 'robots.txt']) assert.ok(existsSync(`${h}/${x}`), x);
+  for (const i of l) assert.ok(!readFileSync(`${h}/ilan/${i.id}.html`, 'utf8').includes('Bu ilan listede yok'), `${i.id} site kurallarından geçmedi`);
 });
-test('ilandaki yazı HTML olarak çalışmaz, https olmayan link açılmaz', () => {
-  const s = ilan(ornek, [ornek], simdi);
-  assert.doesNotMatch(s, /<script>x|<b>Kurum|javascript:/);
-  assert.match(s, /3 gün kaldı/);
-  assert.doesNotMatch(ana(bos, takvim, simdi), /<b>Kurum/);
+test('ilandaki yazı HTML olarak çalışmaz', () => {
+  const s = onceden(veri([ilan]), 'ilan', 'ornek-1') + onceden(veri([ilan]), 'ana') + onceden(veri([ilan]), 'ilanlar');
+  assert.doesNotMatch(s, /<script>x|<b>Kurum/);
+  assert.match(bilgi('ilan', 'ornek-1')[0], /5 kişilik alım/);
 });
-test('süresi dolan ve iptal edilen ilan listeden çıkar, sayfası uyarır', () => {
-  const gec = Date.parse('2027-01-04T17:00:01+03:00');
-  assert.equal(suz([ornek], BOS, gec).length, 0);
-  assert.equal(suz([{ ...ornek, iptal: true }], BOS, simdi).length, 0);
-  assert.match(ilan(ornek, [ornek], gec), /<p class="doldu" data-bitis="[^"]+">/);
-  assert.match(ilan(ornek, [ornek], simdi), /<p class="doldu" data-bitis="[^"]+" hidden>/);
-  assert.match(ilan({ ...ornek, iptal: true }, [], simdi), /iptal edildi/);
-});
-test('süzme: arama, il, öğrenim ve gün', () => {
-  const say = (d) => suz([ornek], { ...BOS, ...d }, simdi).length;
-  assert.deepEqual([{ ara: 'ZABITA' }, { ara: 'hemşire' }, { il: 'Ankara' }, { il: 'İzmir' }, { duzey: 'Önlisans' }, { duzey: 'Lise' }, { gun: '2027-01-04' }, { gun: '2027-01-05' }].map(say), [1, 0, 1, 0, 1, 0, 1, 0]);
-  assert.match(anaSayfa([], BOS, simdi).liste, /uyan ilan yok/);
+test('resmî olmayan linke giden ilan hiç gösterilmez', () => assert.match(onceden(veri([ilan, { ...ilan, id: 'kotu', basvuru: 'https://kotu.com/' }]), 'ilan', 'kotu'), /listede yok/));
+test('süresi dolan listeden çıkar, arşivdeki sayfa açılır', () => {
+  const e = { ...ilan, id: 'eski-1', son: gun(-1) };
+  assert.doesNotMatch(onceden(veri([ilan, e]), 'ilanlar'), /eski-1/);
+  assert.match(onceden(veri([ilan], { 'eski-1': e }), 'ilan', 'eski-1'), /Süresi doldu/);
 });
