@@ -24,14 +24,14 @@ export function iller(H, l, { kira: en = 0, fiyat = '', ekonomi = '' } = {}) {
     return { k, ad, bu, eski, kadro: bu ?? eski, kira: kr, fiyat: f, gelir: H.veri[k][2], sira: H.sira[k], uyar };
   });
 }
-const DEGER = { kadro: (x) => x.kadro || null, kira: (x) => x.kira, fiyat: (x) => x.fiyat, ekonomi: (x) => x.gelir };
-export const deger = (x, renk) => DEGER[renk](x);
-// Değerleri beş eşit kalabalık gruba böler; [alt, üst] aralıkları döner.
-export function dilim(l, renk) {
-  const v = l.map(DEGER[renk]).filter((x) => x !== null).sort((a, b) => a - b), e = [];
+// Kadro sayılarını beş eşit kalabalık gruba böler; [alt, üst] aralıkları döner. Harita yalnız kadroya göre boyanır.
+export function dilim(l) {
+  const v = l.map((x) => x.kadro).filter(Boolean).sort((a, b) => a - b), e = [];
   for (let i = 0; i < 5; i++) { const g = v.slice(Math.round(v.length * i / 5), Math.round(v.length * (i + 1) / 5)).filter((x) => !e.length || x > e.at(-1)[1]); if (g.length) e.push([g[0], g.at(-1)]); }
   return e;
 }
-export const renkNo = (x, renk, d) => { const v = DEGER[renk](x); return v === null ? 0 : d.findIndex(([, u]) => v <= u) + 1; };
+export const renkNo = (x, d) => (x.kadro ? d.findIndex(([, u]) => x.kadro <= u) + 1 : 0);
+// Haritada kadronun yanında duran kısa bilgiler.
+export const fiyatYazi = (f) => (f === 100 ? 'ortalama' : `%${String(Math.abs(f - 100).toFixed(1)).replace('.', ',')} ${f < 100 ? 'ucuz' : 'pahalı'}`);
 export const SIRA = [['kadro', 'Çok kadro'], ['kira', 'Düşük kira'], ['fiyat', 'Ucuz il'], ['ekonomi', 'Güçlü ekonomi']];
 export const sirala = (l, s) => [...l].sort((a, b) => (s === 'kira' ? (a.kira ?? 1e9) - (b.kira ?? 1e9) : s === 'fiyat' ? a.fiyat - b.fiyat : s === 'ekonomi' ? a.sira - b.sira : 0) || b.kadro - a.kadro || a.ad.localeCompare(b.ad, 'tr'));

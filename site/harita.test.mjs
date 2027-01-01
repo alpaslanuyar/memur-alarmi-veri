@@ -16,5 +16,5 @@ test('şartlar ili eler, kira verisi olmayan il kira şartına uymaz', () => {
   assert.ok(a.length > 5 && a.every((x) => x.kira && x.kira <= 20000 && x.fiyat < 100 && x.sira <= 54)); assert.equal(M.kira(H, il('Tunceli')), null); assert.equal(M.kira(H, il('İstanbul')), 47500);
   assert.equal(M.iller(H, l).filter((x) => x.uyar).length, 81); assert.equal(M.iller(H, M.secili(H, 2, 'Hemşire'))[0].bu, null);
 });
-test('renk dilimleri bütün değerleri kapsar', () => { const l = M.iller(H, M.secili(H, 1, '')); for (const r of ['kadro', 'kira', 'fiyat', 'ekonomi']) { const d = M.dilim(l, r); for (const x of l) assert.ok(M.renkNo(x, r, d) >= (M.deger(x, r) === null ? 0 : 1)); assert.equal(M.sirala(l, 'kira')[0].ad, 'Ağrı'); } });
+test('renk dilimleri bütün illeri kapsar', () => { const l = M.iller(H, M.secili(H, 1, '')), d = M.dilim(l); assert.equal(d.length, 5); for (const x of l) assert.ok(M.renkNo(x, d) >= (x.kadro ? 1 : 0)); assert.equal(M.sirala(l, 'kira')[0].ad, 'Ağrı'); assert.equal(M.fiyatYazi(97.5), '%2,5 ucuz'); });
 test('bozuk veri kullanılmaz', () => { assert.equal(M.haritaDenetle(null), null); assert.equal(M.haritaDenetle({ ...ham, cizim: [['"><script>', 1, 1, 1], ...ham.cizim.slice(1)] }), null); });
