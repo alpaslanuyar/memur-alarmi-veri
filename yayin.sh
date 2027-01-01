@@ -3,7 +3,7 @@
 set -e
 python3 kontrol.py
 mkdir -p yayin/rehber
-cp ilanlar.json duyuru.json takvim.json _headers yayin/
+cp ilanlar.json duyuru.json takvim.json osym.json _headers yayin/
 cp rehber/*.json yayin/rehber/
 cp gizlilik.html yayin/
 # Web sitesi de aynı listelerden kurulur. Hata verse bile uygulamanın listeleri yayınlanır.

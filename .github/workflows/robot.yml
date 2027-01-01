@@ -24,6 +24,10 @@ jobs:
       - name: Kariyer Kapısı
         if: env.GECE != '1'
         run: node robot.mjs tara "$RUNNER_TEMP/yeni.json"
+      # Sınav ve tercih sonucu duyuruları. Okunamazsa diğer işler sürer.
+      - name: ÖSYM
+        if: ${{ !cancelled() && env.GECE != '1' }}
+        run: node osym.mjs tara "$RUNNER_TEMP/sonuc.json"
       - name: İŞKUR
         if: ${{ !cancelled() && env.GECE != '1' }}
         run: |
@@ -46,7 +50,7 @@ jobs:
           if ! git diff --quiet -- ilanlar.json; then cp ilanlar.json "$RUNNER_TEMP/yeni-liste.json"; fi
           git config user.name "İlan robotu"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qm "Robot: yeni ilanlar" -- duyuru.json iskur.json ilanlar.json
+          git commit -qm "Robot: yeni ilanlar" -- duyuru.json iskur.json ilanlar.json osym.json
           adres="https://x-access-token:${DEPO_IZNI}@github.com/${GITHUB_REPOSITORY}.git"
           for k in 1 2 3; do
             if git push -q "$adres" HEAD:main; then echo "tamam=1" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -59,5 +63,6 @@ jobs:
           FIREBASE_ANAHTAR: ${{ secrets.FIREBASE_ANAHTAR }}
         run: |
           node robot.mjs bildir "$RUNNER_TEMP/yeni.json" || sonuc=$?
+          node osym.mjs bildir "$RUNNER_TEMP/sonuc.json" || sonuc=$?
           if [ -f "$RUNNER_TEMP/yeni-liste.json" ]; then node bildir.mjs "$RUNNER_TEMP/eski-liste.json" "$RUNNER_TEMP/yeni-liste.json" || sonuc=$?; fi
           exit "${sonuc:-0}"
