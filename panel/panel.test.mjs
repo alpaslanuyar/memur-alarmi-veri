@@ -52,7 +52,7 @@ test('bildirim metni', () => {
 
 test('blog yazısı eklenir, düzenlenir, silinir', () => {
   const B = JSON.parse(readFileSync(KOK + 'yazilar.json', 'utf8')), g = { baslik: 'Örnek  Yazı: KPSS’siz', konu: 'KPSS', ozet: 'Kısa özet.', govde: 'a'.repeat(210) + '\r\n\r\n\r\n[İlanlar](/ilanlar)' };
-  const a = yaziYaz(B, g, T); assert.match(a.i.id, /^ornek-yazi-kpss-siz$/); assert.equal(a.v.yazilar.length, B.yazilar.length + 1); assert.deepEqual(JSON.parse(yazilariYaz(a.v)), a.v); assert.ok(!/\r|\n{3}/.test(a.i.govde));
+  const a = yaziYaz(B, g, T); assert.match(a.i.id, /^ornek-yazi-kpss-siz$/); assert.match(a.i.saat, /^\d\d:\d\d$/); assert.equal(a.v.yazilar.length, B.yazilar.length + 1); assert.deepEqual(JSON.parse(yazilariYaz(a.v)), a.v); assert.ok(!/\r|\n{3}/.test(a.i.govde));
   assert.equal(yaziYaz(a.v, g, T).i.id, 'ornek-yazi-kpss-siz-2');
   const b = yaziYaz(a.v, { ...a.i, ozet: 'Yeni özet.' }, T + 2 * 864e5); assert.equal(b.i.id, a.i.id); assert.equal(b.i.tarih, a.i.tarih); assert.ok(b.i.guncel > b.i.tarih); assert.throws(() => yaziYaz(a.v, a.i, T), /Hiçbir şey/);
   assert.deepEqual(yaziSil(a.v, a.i).v, B); assert.deepEqual(ayarYaz({ x: 1 }, { yapayBlog: false }).v, { x: 1, yapayBlog: false }); assert.throws(() => ayarYaz({}, { yapayBlog: 'evet' }));

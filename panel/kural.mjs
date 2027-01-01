@@ -78,7 +78,7 @@ export function yaziYaz(v, g, simdi = Date.now()) {
   const k = kotuLink(y.govde); if (k !== undefined) dur(`"${k.slice(0, 60)}" linki açılmaz. Yalnızca resmî siteler, izinli haber siteleri ve / ile başlayan kendi sayfalarımız olur.`);
   let s;
   if (eski) { s = { ...eski, ...y }; if (esit(s, eski)) dur('Hiçbir şey değişmedi.'); if (eski.tarih !== bugun) s.guncel = bugun; }
-  else { const a = sade(y.baslik).slice(0, 80).replace(/-$/, '') || 'yazi'; let id = a, n = 2; while (v.yazilar.some((x) => x.id === id)) id = `${a}-${n++}`; s = { id, ...y, tarih: bugun }; }
+  else { const a = sade(y.baslik).slice(0, 80).replace(/-$/, '') || 'yazi'; let id = a, n = 2; while (v.yazilar.some((x) => x.id === id)) id = `${a}-${n++}`; s = { id, ...y, tarih: bugun, saat: tr(simdi).slice(11, 16) }; }
   if (!yaziGecerli(s)) dur('Yazı denetimden geçmedi, alanları kontrol et.');
   return { v: { yazilar: eski ? v.yazilar.map((x) => (x === eski ? s : x)) : [s, ...v.yazilar] }, i: s };
 }

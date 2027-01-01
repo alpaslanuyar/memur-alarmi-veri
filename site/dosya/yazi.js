@@ -3,9 +3,11 @@ import { izinliLink } from './kural/kural.js';
 export const KONULAR = ['KPSS', 'İşçi alımı', 'Memurluk', 'Güvenlik', 'Duyuru'];
 const metin = (s, n) => typeof s === 'string' && s.trim().length > 0 && s.length <= n;
 const gun = (s) => /^20\d\d-\d\d-\d\d$/.test(s ?? '') && !isNaN(new Date(s));
-export const yaziGecerli = (y) => !!y && /^[a-z0-9-]{3,90}$/.test(y.id ?? '') && metin(y.baslik, 110) && metin(y.ozet, 220) && KONULAR.includes(y.konu) && gun(y.tarih) && (y.guncel === undefined || gun(y.guncel)) && metin(y.govde, 20000) && (y.yapay === undefined || y.yapay === true);
-// Bozuk yazı atlanır, diğerleri görünür. Yeni olan üstte; aynı gün eklenenlerde dosyadaki sıra korunur.
-export const yaziDenetle = (v) => (Array.isArray(v?.yazilar) ? v.yazilar : []).filter((y, k, l) => yaziGecerli(y) && l.findIndex((x) => x?.id === y.id) === k).sort((a, b) => (a.tarih < b.tarih ? 1 : a.tarih > b.tarih ? -1 : 0));
+export const yaziGecerli = (y) => !!y && /^[a-z0-9-]{3,90}$/.test(y.id ?? '') && metin(y.baslik, 110) && metin(y.ozet, 220) && KONULAR.includes(y.konu) && gun(y.tarih) && (y.saat === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(y.saat)) && (y.guncel === undefined || gun(y.guncel)) && metin(y.govde, 20000) && (y.yapay === undefined || y.yapay === true);
+// saat: yazının eklendiği İstanbul saati, "SS:DD". Eski yazılarda olmayabilir.
+const an = (y) => y.tarih + (y.saat ?? '');
+// Bozuk yazı atlanır, diğerleri görünür. Yeni olan üstte; aynı anda eklenenlerde dosyadaki sıra korunur.
+export const yaziDenetle = (v) => (Array.isArray(v?.yazilar) ? v.yazilar : []).filter((y, k, l) => yaziGecerli(y) && l.findIndex((x) => x?.id === y.id) === k).sort((a, b) => (an(a) < an(b) ? 1 : an(a) > an(b) ? -1 : 0));
 const E = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const linkUygun = (u) => /^\/(?!\/)[\w/?=&-]*$/.test(u) || izinliLink(u);
 // Yazım: "## Ara başlık", "- madde", "1. madde", **kalın**, [yazı](link). Başka HTML çalışmaz; izinsiz link düz yazı kalır.
