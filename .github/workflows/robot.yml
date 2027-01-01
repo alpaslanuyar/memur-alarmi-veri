@@ -17,10 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
+      # GitHub kendi zamanlamasını saatlerce geciktirebiliyor. Gece 00.00-07.00 arasına kalan çalışma bir şey yapmaz, telefonlar gece çalmaz.
+      - name: Saat
+        if: github.event_name == 'schedule'
+        run: if [ "$(TZ=Europe/Istanbul date +%-H)" -lt 7 ]; then echo "GECE=1" >> "$GITHUB_ENV"; echo "Gece, bu tur atlandı"; fi
       - name: Kariyer Kapısı
+        if: env.GECE != '1'
         run: node robot.mjs tara "$RUNNER_TEMP/yeni.json"
       - name: İŞKUR
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.GECE != '1' }}
         run: |
           cp ilanlar.json "$RUNNER_TEMP/eski-liste.json"
           node iskur.mjs || sonuc=$?
@@ -33,7 +38,7 @@ jobs:
       # Önce kaydedilir, sonra bildirilir: kayıt olmazsa bildirim de gitmez, aynı ilan iki kez haber verilmez.
       - name: Kaydet
         id: kaydet
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.GECE != '1' }}
         env:
           DEPO_IZNI: ${{ github.token }}
         run: |
