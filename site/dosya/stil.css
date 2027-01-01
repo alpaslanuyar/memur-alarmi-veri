@@ -72,3 +72,5 @@ button,input,select{font:inherit;color:inherit}input:not([type=checkbox]),select
 .ipu{position:fixed;z-index:30;display:grid;gap:2px;pointer-events:none;background:#0b1550;color:#fff;border-radius:14px;padding:10px 14px;font-size:15px;box-shadow:0 8px 24px #0b155050}.ipu[hidden]{display:none}.ipu b{font-size:17px}.ipu span:nth-child(2) strong{font-size:20px;color:#ffc524}
 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;font-size:15px}.lg b{flex:1 0 100%}.lg span{display:flex;align-items:center;gap:7px}.tr-k{width:18px;height:18px;border-radius:5px}
 .hb{display:none}@media(max-width:760px){.tr text,.hn{display:none}.hb{display:block;margin-top:10px}.hg{overflow-x:auto}.hg .tr{width:960px}.hg .tr text:not(.kc){display:block;font-size:14px}.hk dl{grid-template-columns:1fr 1fr}.hr{padding:12px}.tb{font-size:15px}.tb :is(th,td){padding-left:9px}}
+/* İline sığmayan sayı, çevresindeki kenarlıkla denizin ve komşu ilin üstünde de okunur. */
+.tr .tas text{paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}.tr .ac.tas text{stroke:#0a2a8f}
