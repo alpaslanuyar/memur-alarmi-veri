@@ -1,0 +1,21 @@
+# Tek seferlik deneme: memurlar.net ilan listesi GitHub'dan açılıyor mu. Yalnızca bu dalda durur.
+name: Deneme
+on: { push: { branches: [deneme-memurlar] } }
+permissions: { contents: read }
+jobs:
+  bak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          cat > a.mjs <<'X'
+          for (const y of ['son-dakika-ilanlar', 'ilankategori/mahalli-ilanlari']) {
+            try {
+              const r = await fetch('https://www.memurlar.net/' + y, { signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'memur-alarmi-robot (+https://github.com/alpaslanuyar/memur-alarmi-veri)' } });
+              const t = await r.text(), a = t.match(/<article[\s\S]*?<\/article>/g) || [];
+              console.log(y, 'HTTP', r.status, r.url, 'boy', t.length, 'server', r.headers.get('server'), 'article', a.length, 'ilan linki', new Set(t.match(/\/ilan\/\d+\//g)).size, 'baslik', t.match(/<title>[^<]*/)?.[0]);
+              console.log((a[0] || t.slice(0, 600)).replace(/\s+/g, ' ').slice(0, 1500));
+            } catch (e) { console.log(y, 'HATA', e.message, e.cause?.code); }
+          }
+          X
+          node a.mjs
