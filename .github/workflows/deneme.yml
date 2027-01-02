@@ -1,6 +1,6 @@
 # Tek seferlik deneme, yalnızca bu dalda: robot gerçek listede ne buluyor. Bildirim göndermez, kaydetmez.
 name: Deneme
-on: { push: { branches: [deneme-memurlar] } }
+on: { push: { branches: [deneme-memurlar-2] } }
 permissions: { contents: read }
 jobs:
   bak:
