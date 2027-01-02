@@ -1,0 +1,14 @@
+# Tek seferlik deneme, yalnızca bu dalda: robot gerçek listede ne buluyor. Bildirim göndermez, kaydetmez.
+name: Deneme
+on: { push: { branches: [deneme-memurlar] } }
+permissions: { contents: read }
+jobs:
+  bak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: |
+          HEMEN=1 node memurlar.mjs tara yeni.json > c.txt; HEMEN=1 node memurlar.mjs tara yeni2.json >> c.txt; echo "ikinci tur bildirilecek $(cat yeni2.json)" >> c.txt
+          echo "::notice::$(sed ':a;N;$!ba;s/\n/%0A/g' c.txt)"
