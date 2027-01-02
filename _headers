@@ -11,6 +11,10 @@
   Cache-Control: public, max-age=120
   Access-Control-Allow-Origin: *
 
+/memurlar.json
+  Cache-Control: public, max-age=120
+  Access-Control-Allow-Origin: *
+
 /osym.json
   Cache-Control: public, max-age=120
   Access-Control-Allow-Origin: *

@@ -24,8 +24,11 @@ const kaydet = (y) => { K = { ...K, ...y }; try { localStorage.setItem('memur-al
 const profilYaz = (y) => kaydet({ profil: { ...K.profil, ...y } });
 
 // ---- Ekranların geçici durumu
+let HB = []; // memurlar.mjs'nin bulduğu, şartları daha listeye girmemiş alımlar
 let V = null, D = null, TV = null, R = null, PU = null, TR = null, YZ = null, O = null, H = null; const IL = {};
 const U = { gelen: [], tur: '', filtre: 'Tümü', ara: '', il: '', kart: '', sirala: 'son', gun: '', kac: 20, sg: 0, tk: 0, tkv: 0, puanD: '', puanE: null, puanAra: '', eski: false, puanKac: 20, bolum: '', kAra: '', kTur: '', kSira: 'kadro', kKac: 40, kod: '', bilgi: '', ser: '', tPuan: '', tDuz: '', tAra: '', tIl: '', tKac: 30, hepsi: false, hDuz: '', hUnv: null, hKira: 0, hFiyat: '', hEko: '', hIl: '', hIlce: '', hHep: false, hPuan: null, hBuyuk: true, hSira: 'kadro', hKac: 12 };
+const haberDenetle = (v) => (Array.isArray(v?.ilanlar) ? v.ilanlar : []).filter((x) => x?.goster === true && /^\d{4,8}$/.test(x.id) && typeof x.kurum === 'string' && typeof x.ad === 'string' && Q.izinliLink(x.url) && !isNaN(new Date(x.eklenme)));
+const yeniler = (v = V, d = D, h = HB) => [...Q.yeniler(v, d), ...h.map((x) => ({ id: 'm' + x.id, kurum: x.kurum, ad: x.ad, an: new Date(x.eklenme).getTime(), kadro: x.kisi || 0, url: x.url })).filter((x) => Date.now() - x.an < 7 * 864e5).map((x) => ({ ...x, yeni: gunNo(x.an) === gunNo(Date.now()) }))].sort((a, b) => b.an - a.an || b.kadro - a.kadro);
 const bul = (id) => V.ilanlar.find((i) => i.id === id) || K.arsiv[id];
 const RI = () => V.ilanlar.find((i) => Q.rehberAcik(i));
 
@@ -51,7 +54,7 @@ function kart(i) {
 // Yeni eklenenler satır satır. gunlu: günü başlıkta yazmayan listede (ana sayfa) günü de gösterir.
 const yeniSatir = (x, gunlu) => {
   const i = x.i, d = i && durum(i), gn = Q.yeniGunleri([x])[0][0];
-  return `<li class="${U.gelen.includes(x.id) ? 'gl' : ''}"><a ${i ? `href="/ilan/${E(i.id)}"` : `href="${L(x.url)}" target="_blank" rel="noopener"`}><span class="za">${gunlu ? `<b class="${x.yeni ? 'yn' : ''}">${gn}</b>` : ''}<small>${!i || i.eklenmeSaat ? saat(x.an) : ''}</small></span><span class="ku"><b>${E(x.kurum)}</b><span>${E(x.ad)}</span></span><span class="bi">${i ? `<span class="kd">${S(i.kadro)} kişi</span><span>${E(i.seviye.join(', '))}</span><span>${E(Q.ilYazi(i).replace('Görev yeri ilanda', 'İli ilanda'))}</span><span class="sn">${d.k === 'yakin' ? '<i>Başvuru </i>' + kisaTarih(i.bas, i.son) : 'Son gün ' + kisaTarih(i.son, i.son)}</span>` : `<span class="hz">Şartlar hazırlanıyor</span><span class="sn"><i>Başvuru </i>${kisaTarih(x.bas, x.bas)} ${new Date(x.bas) > Date.now() ? 'başlıyor' : 'başladı'}</span>`}</span>${I(i ? 'chevron-right' : 'link')}</a></li>`;
+  return `<li class="${U.gelen.includes(x.id) ? 'gl' : ''}"><a ${i ? `href="/ilan/${E(i.id)}"` : `href="${L(x.url)}" target="_blank" rel="noopener"`}><span class="za">${gunlu ? `<b class="${x.yeni ? 'yn' : ''}">${gn}</b>` : ''}<small>${!i || i.eklenmeSaat ? saat(x.an) : ''}</small></span><span class="ku"><b>${E(x.kurum)}</b><span>${E(x.ad)}</span></span><span class="bi">${i ? `<span class="kd">${S(i.kadro)} kişi</span><span>${E(i.seviye.join(', '))}</span><span>${E(Q.ilYazi(i).replace('Görev yeri ilanda', 'İli ilanda'))}</span><span class="sn">${d.k === 'yakin' ? '<i>Başvuru </i>' + kisaTarih(i.bas, i.son) : 'Son gün ' + kisaTarih(i.son, i.son)}</span>` : `<span class="hz">Şartlar hazırlanıyor</span>${x.bas ? `<span class="sn"><i>Başvuru </i>${kisaTarih(x.bas, x.bas)} ${new Date(x.bas) > Date.now() ? 'başlıyor' : 'başladı'}</span>` : '<span class="sn">İlan metnine git</span>'}`}</span>${I(i ? 'chevron-right' : 'link')}</a></li>`;
 };
 const yeniListe = (l, gunlu) => `<div class="kr ynl"><div class="ba" aria-hidden="true"><span>Eklenme</span><span>Kurum ve kadro</span><span>Kişi</span><span>Öğrenim</span><span>Yer</span><span>Başvuru</span></div><ul>${l.map((x) => yeniSatir(x, gunlu)).join('')}</ul></div>`;
 function degistiKart(i, ad) {
@@ -82,7 +85,7 @@ const alimLink = (ben) => `<h2 style="margin:36px 0 12px">Türüne göre alımla
 // ---- Sayfalar
 const S_ = {
   ana() {
-    const p = K.profil, uyan = p.seviye ? sanaUyan(V.ilanlar, p) : null, acik = Q.suz(V.ilanlar, { filtre: 'Tümü', ara: '', profil: p, iller: [], tur: '', sirala: 'kisi' }), l = (uyan || acik).slice(0, 6), yl = Q.yeniler(V, D);
+    const p = K.profil, uyan = p.seviye ? sanaUyan(V.ilanlar, p) : null, acik = Q.suz(V.ilanlar, { filtre: 'Tümü', ara: '', profil: p, iller: [], tur: '', sirala: 'kisi' }), l = (uyan || acik).slice(0, 6), yl = yeniler();
     const s = TV.sinavlar.find((x) => x.ana), b = TV.bekleyen, SS = [['A Grubu', s.asama[0][1].slice(0, 4), s.ad, 'Başvuru ' + kisaTarih(s.asama[0][1], s.asama[0][2])], ...b.son.map((x) => [x[0], b.yil, 'KPSS ' + x[0], 'Son sınav ' + tarih(x[1])])], y = SS[U.sg];
     return `<section class="kap"><div class="ic"><h1>Memur ve İşçi Alımı İçin <b>Doğru Adres!</b></h1><p class="al">Memur ve işçi alımı ilanlarını, KPSS takvimini ve beklenen alımları tek yerden takip edin.</p>
 <form class="bul" data-f="ara">${I('search')}<input id="a-ara" type="search" placeholder="Kurum, unvan, bölüm veya il ara..." aria-label="İlan ara"><button class="dg sr">Ara ${I('arrow-right')}</button></form>
@@ -132,8 +135,8 @@ ${eskiKart(i)}
   },
 
   yeni() {
-    const g = Q.yeniGunleri(Q.yeniler(V, D).slice(0, 100));
-    return sayfa(`${basla('Yeni ilanlar', 'Son 7 günde eklenenler, en yenisi üstte. "Şartlar hazırlanıyor" yazanlar yeni duyuruldu, şartlarını resmî ilandan okuyunca ekliyoruz.')}${g.map(([ad, l]) => `<h2 style="margin:28px 0 12px">${ad}</h2>${yeniListe(l)}`).join('') || '<div class="kr" style="margin-top:18px"><p>Son 7 günde yeni ilan eklenmedi.</p></div>'}`);
+    const g = Q.yeniGunleri(yeniler().slice(0, 100));
+    return sayfa(`${basla('Yeni ilanlar', 'Son 7 günde eklenenler, en yenisi üstte. "Şartlar hazırlanıyor" yazanlar yeni duyuruldu, şartlarını ilan metninden okuyunca ekliyoruz.')}${g.map(([ad, l]) => `<h2 style="margin:28px 0 12px">${ad}</h2>${yeniListe(l)}`).join('') || '<div class="kr" style="margin-top:18px"><p>Son 7 günde yeni ilan eklenmedi.</p></div>'}`);
   },
 
   takip() {
@@ -478,9 +481,10 @@ async function tazele() {
   tazele.an = Date.now();
   try {
     const [a, c] = await Promise.all(['ilanlar.json', 'duyuru.json'].map((f) => fetch('/' + f, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw 0; return r.json(); })));
-    const v = Q.denetle(a), d = Q.duyuruDenetle(c), eski = new Set([...V.ilanlar, ...(D?.duyurular || [])].map((x) => x.id)), l = Q.yeniler(v, d).filter((x) => !eski.has(x.id));
+    const h = await fetch('/memurlar.json', { cache: 'no-cache' }).then((r) => r.json()).then(haberDenetle).catch(() => HB);
+    const v = Q.denetle(a), d = Q.duyuruDenetle(c), eski = new Set([...V.ilanlar, ...(D?.duyurular || []), ...yeniler()].map((x) => x.id)), l = yeniler(v, d, h).filter((x) => !eski.has(x.id));
     if (v.guncelleme === V.guncelleme && !l.length) return;
-    V = v; D = d; izleHepsi(); if (!l.length) return;
+    V = v; D = d; HB = h; izleHepsi(); if (!l.length) return;
     U.gelen = l.map((x) => x.id);
     if (['ana', 'yeni', 'ilanlar'].includes(yer()?.[0])) { const b = document.documentElement.scrollHeight, k = scrollY; ciz(); if (k > 900) scrollTo(0, k + document.documentElement.scrollHeight - b); }
     toast(l.length > 1 ? `${l.length} yeni ilan geldi` : `Yeni ilan geldi: ${l[0].kurum}`);
@@ -492,7 +496,7 @@ function izleHepsi() { const x = izle(K, V.ilanlar); if (x) kaydet(x); }
 // Yayından önce: verilen listelerle bir ekranın HTML'ini döndürür (yap.mjs).
 export function onceden(veri, s, id = '') {
   ADRES = veri.adres || ''; UYELIK = veri.uyelik === true;
-  V = Q.denetle(veri.ilanlar); TV = Q.takvimDenetle(veri.takvim); D = Q.duyuruDenetle(veri.duyuru); O = Q.sonucDenetle(veri.osym); K = { ...BOS, arsiv: veri.arsiv || {} };
+  V = Q.denetle(veri.ilanlar); TV = Q.takvimDenetle(veri.takvim); D = Q.duyuruDenetle(veri.duyuru); O = Q.sonucDenetle(veri.osym); HB = haberDenetle(veri.haber); K = { ...BOS, arsiv: veri.arsiv || {} };
   PU = puanDenetle(veri.puanlar); TR = { ...veri.tercih, uk: veri.tercih.unvan.map(kucuk), kk: veri.tercih.kurum.map(kucuk) }; R = veri.rehber ? rehberDenetle(veri.rehber) : null; YZ = yaziDenetle(veri.yazilar); H = veri.harita ? H_.haritaDenetle(veri.harita) : null;
   return S_[s](id);
 }
@@ -527,8 +531,8 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => { const id = e.target.dataset.s; if (id && e.target.value) { kaydet({ surec: { ...K.surec, [id]: { ...K.surec[id], sinav: e.target.value } } }); ciz(); } });
 document.addEventListener('submit', (e) => { e.preventDefault(); if (!V || e.target.dataset.f !== 'ara') return; const q = $('a-ara').value; A_['git-ilan'](''); U.ara = q; ciz(); });
-Promise.all(['ilanlar.json', 'takvim.json', 'duyuru.json'].map((f) => fetch('/' + f).then((r) => { if (!r.ok) throw 0; return r.json(); })).concat(fetch('/osym.json').then((r) => r.json()).catch(() => null))).then(([a, b, c, o]) => {
-  V = Q.denetle(a); TV = Q.takvimDenetle(b); D = Q.duyuruDenetle(c); O = Q.sonucDenetle(o); izleHepsi(); ciz();
+Promise.all(['ilanlar.json', 'takvim.json', 'duyuru.json'].map((f) => fetch('/' + f).then((r) => { if (!r.ok) throw 0; return r.json(); })).concat(fetch('/osym.json').then((r) => r.json()).catch(() => null), fetch('/memurlar.json').then((r) => r.json()).catch(() => null))).then(([a, b, c, o, h]) => {
+  V = Q.denetle(a); TV = Q.takvimDenetle(b); D = Q.duyuruDenetle(c); O = Q.sonucDenetle(o); HB = haberDenetle(h); izleHepsi(); ciz();
   tazele.an = Date.now(); setInterval(tazele, 12e4); document.addEventListener('visibilitychange', tazele);
 }).catch((e) => { console.error(e); $('g').innerHTML = sayfa('<h1>İlanlar yüklenemedi</h1><p>İnternetini kontrol edip sayfayı yenile.</p>'); });
 }
